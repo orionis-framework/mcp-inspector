@@ -6,7 +6,7 @@ import {
   SEO_IMAGE_PATH,
   SEO_IMAGE_WIDTH,
   SEO_IMAGE_HEIGHT,
-  SEO_DOCS,
+  mcpDocs,
   SEO_REPOSITORY,
   seoContent,
   localeUrl,
@@ -87,7 +87,7 @@ export function renderStaticContent(locale: SeoLocale): string {
 <section class="product-info" aria-labelledby="static-product-heading"><h2 id="static-product-heading">${escape(content.heading)}</h2><p>${escape(content.summary)}</p>
 ${content.features.map((feature) => `<section><h3>${escape(feature.title)}</h3><p>${escape(feature.body)}</p></section>`).join("\n")}
 <p>${escape(content.connectionNote)}</p>
-<p class="product-links"><a href="${SEO_DOCS}">${escape(content.docsLabel)}</a> · <a href="${SEO_REPOSITORY}">${escape(content.sourceLabel)}</a></p>
+<p class="product-links"><a href="${mcpDocs(locale)}">${escape(content.docsLabel)}</a> · <a href="${SEO_REPOSITORY}">${escape(content.sourceLabel)}</a></p>
 <img class="product-image" src="${SEO_IMAGE_PATH}" width="${SEO_IMAGE_WIDTH}" height="${SEO_IMAGE_HEIGHT}" alt="${escape(content.imageAlt)}" loading="lazy" decoding="async" style="display:block;max-width:100%;height:auto" />
 </section><noscript><p>${escape(content.javascriptNote)}</p></noscript></main>`;
 }

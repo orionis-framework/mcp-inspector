@@ -1,4 +1,8 @@
 export const inspectorEs: Record<string, string> = {
+  "Completion context must be an object of string values.":
+    "El contexto de autocompletado debe ser un objeto con valores de texto.",
+  "Other arguments for completion (optional JSON object)":
+    "Otros argumentos para el autocompletado (objeto JSON opcional)",
   "The local JSON editor could not load. Reload this panel to try again.":
     "No se pudo cargar el editor JSON local. Vuelve a abrir este panel para intentarlo de nuevo.",
   "The JSON editor accepts up to {limit} characters. Larger edits are rejected.":

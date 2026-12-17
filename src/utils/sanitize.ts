@@ -94,6 +94,7 @@ export function sanitizeRecord(record: RequestRecord, sanitize: Sanitizer): Requ
   const safe = sanitize(record);
   const clientId = /^orionis-[\da-f-]{36}-\d+$/i.test(record.id) ? record.id : undefined;
   if (clientId) safe.id = clientId;
+  if (record.authenticationProbe) safe.authenticationProbe = record.authenticationProbe;
   if (methods.has(record.method)) safe.method = record.method;
   if (/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(record.startedAt))
     safe.startedAt = record.startedAt;

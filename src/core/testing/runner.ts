@@ -1,4 +1,5 @@
-import { McpClient, McpError } from "../mcp/client";
+import { McpClient, McpError, validateEndpoint } from "../mcp/client";
+import { MCP_VERSION } from "../../types/mcp";
 import { calculateScore, evaluate, finding } from "../validation";
 import type { Snapshot, TestResult, ScoreSummary } from "../validation";
 
@@ -113,7 +114,7 @@ export async function runSafeTests(
       Object.assign(step, {
         status,
         severity: status === "Failed" ? "error" : "info",
-        evidence: error instanceof McpError && error.code !== undefined
+        evidence: error instanceof McpError && kind === "protocol" && error.code !== undefined
           ? `JSON-RPC ${error.code}: ${error.message}`
           : `${kind}: ${error instanceof Error ? error.message : "Request failed."}`,
         recommendation:
@@ -190,13 +191,13 @@ export async function runSafeTests(
   ).map((tool) =>
     finding(
       `MCP-HEADER:${tool.name}`,
-      "Invalid parameter header mapping",
+      "Excluded tool definition",
       "tools",
       "Failed",
       `tool:${tool.name}`,
       tool.reason,
-      "Correct x-mcp-header annotations. The client excludes this tool as required by the HTTP binding.",
-      "https://modelcontextprotocol.io/specification/2026-07-28/server/tools#x-mcp-header",
+      "Check the tool name, input schema and x-mcp-header mappings before execution.",
+      `https://modelcontextprotocol.io/specification/${MCP_VERSION}/server/tools`,
     ),
   );
   const tests = [...steps, ...evaluate(snapshot), ...rejected];
@@ -216,9 +217,14 @@ export async function runAuthenticationProbe(
   endpoint: string,
   options: AuthenticationProbeOptions,
 ): Promise<{ test: TestResult; records: McpClient["records"] }> {
-  if (!options.authorized)
+  if (options.authorized !== true)
     throw new Error(
       "Explicit authorization is required for authentication probes.",
+    );
+  // A query may carry a credential under any key. Stripping it could test a different route.
+  if (new URL(validateEndpoint(endpoint)).search)
+    throw new Error(
+      "Authentication probes require an endpoint without query parameters. Connect to a URL without a query to avoid forwarding credentials.",
     );
   const headers: Record<string, string> =
     options.mode === "invalid-token"
@@ -243,7 +249,7 @@ export async function runAuthenticationProbe(
           ? "Passed"
           : "Warning"
         : "Blocked";
-    evidence = error instanceof McpError && error.code !== undefined
+    evidence = error instanceof McpError && error.kind === "protocol" && error.code !== undefined
       ? `JSON-RPC ${error.code}: ${error.message}`
       : error instanceof Error ? error.message : "Probe failed.";
     if (client.records.at(-1)?.httpStatus === 403)
@@ -259,8 +265,12 @@ export async function runAuthenticationProbe(
       "server",
       evidence,
       "Verify the intended authorization policy for each operation. This result covers only discovery.",
-      "https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization",
+      `https://modelcontextprotocol.io/specification/${MCP_VERSION}/basic/authorization`,
+      { scoreEligible: false },
     ),
-    records: client.records,
+    records: client.records.map((record) => ({
+      ...record,
+      authenticationProbe: options.mode,
+    })),
   };
 }

@@ -21,10 +21,24 @@ export function OrionisSetup() {
     <details className="connection-help orionis-setup">
       <summary>{t("Orionis server setup")}</summary>
       <p>
-        {t("In a new slim_mcp application, run {command} and connect to {endpoint}. The default configuration already allows the public Inspector when CORS_ALLOW_ORIGINS is unset.", { command: "uv run orionis serve", endpoint: "http://127.0.0.1:8000/mcp" })}
+        {t("Run {list} in your application to find the HTTP route registered with Mcp.web(). The browser cannot connect to a local STDIO handle.", { list: "uv run orionis mcp:list" })}
       </p>
       <p>
-        {t("For a different Inspector origin or an existing CORS policy, merge the settings below into .env and restart Orionis. Keep any origins, methods and headers used by other clients.")}
+        {t("With the standard slim_mcp skeleton, run {command} and connect to {endpoint}. It allows the public Inspector when CORS_ALLOW_ORIGINS is unset. The framework core alone defaults to an empty MCP allowlist.", { command: "uv run orionis serve", endpoint: "http://127.0.0.1:8000/mcp" })}
+      </p>
+      <h4>{t("Protected HTTP endpoints")}</h4>
+      <p>
+        {t("Check the destination before entering credentials. For a protected Orionis route, select Authentication → Bearer token and paste only the personal access token (token guard) or JWT access token (jwt guard) in Credential. The Inspector adds the Bearer prefix. Never enter a refresh token or put credentials in a URL.")}
+      </p>
+      <p>
+        {t("Orionis authenticates each POST independently. Disconnect before changing credentials and reconnect to refresh the catalog. Operations can be hidden or denied by server policies even after discovery succeeds.")}
+      </p>
+      <a href={`https://docs.orionis-framework.com/${locale}/mcp/http-and-clients/#mcp-authentication`} target="_blank" rel="noreferrer">
+        {t("Orionis MCP authentication and authorization")}
+      </a>
+      <h4>{t("Browser access and CORS")}</h4>
+      <p>
+        {t("If needed, merge these settings into the application's .env and restart Orionis. Preserve existing clients and allow only trusted origins.")}
       </p>
       <pre><code>{example}</code></pre>
       <Button type="button" size="sm" variant="secondary" onClick={() => void copy()}>
@@ -34,14 +48,14 @@ export function OrionisSetup() {
         {copyState === "copied" && t("Environment example copied.")}
         {copyState === "failed" && t("Copy unavailable. Select and copy the example manually.")}
       </span>
-      {origin !== INSPECTOR_ORIGIN && (
+      {origin !== INSPECTOR_ORIGIN && example.includes(`'${origin}'`) && (
         <p>{t("This example includes the public inspector and this preview's origin. Retain only the origins you use.")}</p>
       )}
       <p>
-        {t("The wildcard permits request headers, including MCP parameter headers. CORS_ALLOW_ORIGINS must contain explicit HTTP(S) origins; MCP does not accept a wildcard origin.")}
+        {t("Orionis reflects the requested headers when CORS_ALLOW_HEADERS uses a wildcard. For a restricted list, permit Content-Type, MCP-Method, MCP-Protocol-Version, MCP-Name and any required Authorization, custom or Mcp-Param-* headers by their exact names.")}
       </p>
       <p>
-        {t("config/mcp.py validates allowed_origins; config/http.py configures HTTP CORS. Both read CORS_ALLOW_ORIGINS in the standard Orionis configuration. A value already set in .env, even list:[], overrides the default passed to Env.get(...). Changing only the fallback in config/mcp.py does not configure HTTP CORS.")}
+        {t("In a standard application, config/mcp.py and config/http.py both read CORS_ALLOW_ORIGINS. MCP checks the exact origin before CORS handles OPTIONS. Include the scheme, host and any nondefault port, without a path, trailing slash or wildcard. Setting list:[] rejects every request with an Origin header at the MCP layer.")}
       </p>
       <p>
         {t("The inspector sends no cookies. You do not need to enable CORS_ALLOW_CREDENTIALS for it. In the standard Orionis HTTP pipeline, CORS handles OPTIONS; no separate MCP OPTIONS route is needed.")}

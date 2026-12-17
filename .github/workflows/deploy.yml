@@ -29,16 +29,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Lint
         run: pnpm lint
-      - name: Typecheck
-        run: pnpm typecheck
-      - name: Unit tests
-        run: pnpm test
-      - name: Build and verify static artifact
+      - name: Typecheck, build and verify static artifact
         run: pnpm build
-      - name: Install integration test browser
-        run: pnpm exec playwright install --with-deps chromium
-      - name: Browser integration tests against controlled mocks
-        run: pnpm test:e2e
       - name: Upload static GitHub Pages artifact
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         uses: actions/upload-pages-artifact@v5

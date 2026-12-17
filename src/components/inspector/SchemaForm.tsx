@@ -57,18 +57,20 @@ function Field({
       </fieldset>
     );
   const opts = {
-    required,
+    required: required && (type !== "string" || Boolean(schema.enum)),
     setValueAs: (value: unknown) => {
+      if (value === "" && required && type === "string" && !schema.enum)
+        return "";
       if (value === "") return undefined;
-      if (type === "integer" || type === "number") return Number(value);
-      if (type === "array") {
+      if (schema.enum || type === "boolean") {
         try {
           return JSON.parse(String(value));
         } catch {
           return value;
         }
       }
-      if (schema.enum || type === "boolean") {
+      if (type === "integer" || type === "number") return Number(value);
+      if (type === "array") {
         try {
           return JSON.parse(String(value));
         } catch {

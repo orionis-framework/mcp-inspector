@@ -5,42 +5,45 @@ import type {
   PromptResult,
 } from "../../types/mcp";
 import { MCP_VERSION } from "../../types/mcp";
+import { encodeHeader } from "../mcp/headers";
 import { inspectSchema, validateJsonSchema } from "./schema";
 import type { Category, Snapshot, TestResult, TestStatus } from "./types";
 export * from "./types";
 export * from "./schema";
 export * from "./score";
 
-const BASE = "https://modelcontextprotocol.io/specification/2026-07-28";
+const BASE = `https://modelcontextprotocol.io/specification/${MCP_VERSION}`;
+const primitiveName = (value: unknown): value is string =>
+  typeof value === "string" && /^[A-Za-z0-9_.-]{1,128}$/.test(value);
+const scheme = /^[a-zA-Z][a-zA-Z\d+.-]*:/;
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
 const object = (value: unknown): Record<string, unknown> =>
-  value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
+  isObject(value) ? value : {};
 const string = (value: unknown): string =>
   typeof value === "string" ? value : "";
 const completed = (record: RequestRecord): boolean =>
   record.response !== undefined || record.error !== undefined;
-const hasControl = (value: string): boolean =>
-  [...value].some((character) => character.charCodeAt(0) <= 32);
+// Deliberate authentication rejections belong to their own probe, not to normal traffic.
+const observed = (record: RequestRecord): boolean =>
+  !record.cached && !record.authenticationProbe && completed(record);
+function invalidLiteral(value: string): boolean {
+  if (/[{}<>"\\^\x60\ud800-\udfff]|%(?![a-fA-F0-9]{2})/u.test(value)) return true;
+  for (const character of value) {
+    const code = character.charCodeAt(0);
+    if (code <= 32 || code === 127) return true;
+  }
+  return false;
+}
 const absoluteUri = (value: unknown): boolean =>
-  typeof value === "string" &&
-  /^[a-zA-Z][a-zA-Z\d+.-]*:[^\s]*$/.test(value) &&
-  !/[{}<>"\\^`|]/.test(value) &&
-  !hasControl(value) &&
-  !/%(?![a-fA-F0-9]{2})/.test(value);
+  typeof value === "string" && scheme.test(value) && !invalidLiteral(value);
 const base64 = (value: unknown): boolean =>
   typeof value === "string" &&
   value.length % 4 === 0 &&
   /^[A-Za-z0-9+/]*={0,2}$/.test(value);
 /** RFC 6570 syntax check; expansion and resource existence require a manual read. */
 export function validUriTemplate(value: unknown): boolean {
-  if (
-    typeof value !== "string" ||
-    !value.length ||
-    /[\s<>"\\^`|]/.test(value) ||
-    hasControl(value)
-  )
-    return false;
+  if (typeof value !== "string" || !value.length) return false;
   let valid = true;
   const remaining = value.replace(
     /\{([^{}]*)\}/g,
@@ -57,12 +60,10 @@ export function validUriTemplate(value: unknown): boolean {
           )
       )
         valid = false;
-      return "";
+      return "/";
     },
   );
-  return (
-    valid && !/[{}]/.test(remaining) && !/%(?![a-fA-F0-9]{2})/.test(remaining)
-  );
+  return valid && !invalidLiteral(remaining);
 }
 const headers = (record: RequestRecord): Record<string, string> =>
   Object.fromEntries(
@@ -102,9 +103,7 @@ export function finding(
 }
 
 export function metrics(records: RequestRecord[]) {
-  const network = records.filter(
-    (record) => !record.cached && completed(record),
-  );
+  const network = records.filter(observed);
   const samples = network
     .filter((record) => !record.error && Number.isFinite(record.durationMs))
     .map((record) => record.durationMs)
@@ -134,9 +133,7 @@ export function metrics(records: RequestRecord[]) {
 export function evaluate(snapshot: Snapshot): TestResult[] {
   const tests: TestResult[] = [];
   const add = (test: TestResult) => tests.push(test);
-  const records = snapshot.records.filter(
-    (record) => !record.cached && completed(record),
-  );
+  const records = snapshot.records.filter(observed);
   const responses = records.filter((record) => record.response !== undefined);
   const rpcResponses = responses.filter(
     (record) => !["authentication", "http"].includes(record.error?.kind ?? ""),
@@ -190,6 +187,14 @@ export function evaluate(snapshot: Snapshot): TestResult[] {
   );
   const headersValid = records.every((record) => {
     const h = headers(record);
+    if (["tools/call", "prompts/get", "resources/read"].includes(record.method)) {
+      const name = record.request.params[record.method === "resources/read" ? "uri" : "name"];
+      const mirrored = h["mcp-name"];
+      if (typeof name !== "string" || !mirrored) return false;
+      // Redaction can change the original URI without changing its encoded header.
+      if (!name.includes("[REDACTED") && !mirrored.includes("[REDACTED") &&
+          mirrored !== encodeHeader(name)) return false;
+    }
     return (
       h["mcp-protocol-version"] === MCP_VERSION &&
       h["mcp-method"] === record.method &&
@@ -206,7 +211,7 @@ export function evaluate(snapshot: Snapshot): TestResult[] {
       records.length ? (headersValid ? "Passed" : "Failed") : "Not Tested",
       "client",
       "Checks client-configured headers, not a packet capture or browser-managed headers.",
-      "Mirror metadata and method headers; accept JSON and SSE.",
+      "Mirror the protocol version, method and applicable name or URI in MCP headers. Accept JSON and SSE.",
       `${BASE}/basic/transports/streamable-http`,
     ),
   );
@@ -230,6 +235,7 @@ export function evaluate(snapshot: Snapshot): TestResult[] {
           )));
     return (
       response.jsonrpc === "2.0" &&
+      !Object.hasOwn(response, "method") &&
       validId &&
       validResult &&
       Object.hasOwn(response, "result") !== Object.hasOwn(response, "error") &&
@@ -325,6 +331,7 @@ export function evaluate(snapshot: Snapshot): TestResult[] {
       ),
     );
   const names = new Set<string>();
+  const descriptions = new Map<string, string>();
   for (const tool of snapshot.tools) {
     if (!tool || typeof tool !== "object" || Array.isArray(tool)) {
       add(
@@ -347,12 +354,8 @@ export function evaluate(snapshot: Snapshot): TestResult[] {
         `MCP-TOOL-NAME:${tool.name}`,
         "Tool identifier",
         "tools",
-        typeof tool.name === "string" &&
-          tool.name.length > 0 &&
-          !names.has(tool.name)
-          ? /^[A-Za-z0-9_.-]{1,128}$/.test(tool.name)
-            ? "Passed"
-            : "Warning"
+        primitiveName(tool.name) && !names.has(tool.name)
+          ? "Passed"
           : "Failed",
         key,
         `Identifier: ${String(tool.name)}.`,
@@ -380,7 +383,9 @@ export function evaluate(snapshot: Snapshot): TestResult[] {
         );
         continue;
       }
-      const result = inspectSchema(schema);
+      const result = label === "input" && object(schema).type !== "object"
+        ? { valid: false, limited: false, errors: ["Orionis tool input schemas must declare type object."] }
+        : inspectSchema(schema);
       add(
         finding(
           `MCP-TOOL-SCHEMA:${tool.name}:${label}`,
@@ -466,14 +471,9 @@ export function evaluate(snapshot: Snapshot): TestResult[] {
           { heuristic: true },
         ),
       );
-    const duplicate = snapshot.tools.find(
-      (other) =>
-        other &&
-        other !== tool &&
-        string(other.description).trim().toLowerCase() ===
-          description.toLowerCase() &&
-        description.length > 0,
-    );
+    const normalized = description.toLowerCase();
+    const duplicate = descriptions.get(normalized);
+    if (normalized && !duplicate) descriptions.set(normalized, tool.name);
     if (duplicate)
       add(
         finding(
@@ -482,13 +482,15 @@ export function evaluate(snapshot: Snapshot): TestResult[] {
           "ai",
           "Warning",
           key,
-          `Same description as ${duplicate.name}.`,
+          `Same description as ${duplicate}.`,
           "Explain when to select each tool and how their results differ.",
           `${BASE}/server/tools`,
           { heuristic: true },
         ),
       );
   }
+  // Orionis compiles exact resources and templates into one namespace.
+  const resourceNames = new Set<string>();
   for (const [kind, items] of [
     ["resource", snapshot.resources],
     ["template", snapshot.templates],
@@ -510,30 +512,28 @@ export function evaluate(snapshot: Snapshot): TestResult[] {
         );
         continue;
       }
-      const uri =
-        kind === "resource"
-          ? String(item.uri ?? "")
-          : String(item.uriTemplate ?? "");
+      const uri = string(kind === "resource" ? item.uri : item.uriTemplate);
       const validUri =
-        kind === "template" ? validUriTemplate(uri) : absoluteUri(uri);
+        kind === "template" ? scheme.test(uri) && validUriTemplate(uri) : absoluteUri(uri);
       add(
         finding(
           `MCP-${kind.toUpperCase()}-ID:${uri}`,
           `${kind === "resource" ? "Resource URI" : "Template URI"} and name`,
           "tools",
           validUri &&
-            typeof item.name === "string" &&
-            Boolean(item.name) &&
+            primitiveName(item.name) &&
+            !resourceNames.has(item.name) &&
             !identifiers.has(uri)
             ? "Passed"
             : "Failed",
           `${kind}:${uri}`,
           `${uri || "(missing URI)"}; ${String(item.name ?? "(missing name)")}`,
-          "Supply a unique URI or valid RFC 6570 template and a string name. Existence requires a manual resource read.",
+          "Use an absolute URI or RFC 6570 template and a name unique across resources and templates. Verify existence with a manual read.",
           `${BASE}/server/resources`,
         ),
       );
       identifiers.add(uri);
+      resourceNames.add(item.name);
       if (item.mimeType !== undefined)
         add(
           finding(
@@ -589,7 +589,7 @@ export function evaluate(snapshot: Snapshot): TestResult[] {
         `MCP-PROMPT:${prompt.name}`,
         "Prompt identifier and arguments",
         "tools",
-        prompt.name && !promptNames.has(prompt.name) && validArguments
+        primitiveName(prompt.name) && !promptNames.has(prompt.name) && validArguments
           ? "Passed"
           : "Failed",
         `prompt:${prompt.name}`,
@@ -683,11 +683,7 @@ export function evaluate(snapshot: Snapshot): TestResult[] {
       "MCP-PERFORMANCE-001",
       "Browser round-trip latency",
       "performance",
-      observedMetrics.samples
-        ? observedMetrics.samples < 5
-          ? "Warning"
-          : "Passed"
-        : "Not Tested",
+      observedMetrics.samples >= 5 ? "Passed" : "Not Tested",
       "server",
       observedMetrics.samples
         ? `${observedMetrics.samples} successful network samples; average ${observedMetrics.average?.toFixed(1)} ms, p50 ${observedMetrics.p50?.toFixed(1)} ms, p95 ${observedMetrics.p95?.toFixed(1)} ms. Includes network, preflight, browser scheduling, transfer and server time.`
@@ -721,13 +717,38 @@ export function evaluate(snapshot: Snapshot): TestResult[] {
   return tests;
 }
 
+const optionalString = (value: unknown) => value === undefined || typeof value === "string";
+const optionalMetadata = (value: unknown) => value === undefined || isObject(value);
+
+function validAnnotations(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (!isObject(value)) return false;
+  const { audience, priority, lastModified } = value;
+  return (audience === undefined || (Array.isArray(audience) &&
+      audience.every((role) => role === "user" || role === "assistant"))) &&
+    (priority === undefined || (typeof priority === "number" && priority >= 0 && priority <= 1)) &&
+    optionalString(lastModified);
+}
+
+function validIcon(value: unknown): boolean {
+  const { src, sizes, theme, mimeType } = object(value);
+  return typeof src === "string" && (src.startsWith("https://") || src.startsWith("data:")) &&
+    (sizes === undefined || (Array.isArray(sizes) && sizes.every((size) => typeof size === "string"))) &&
+    (theme === undefined || theme === "light" || theme === "dark") &&
+    optionalString(mimeType);
+}
+
 function validContent(value: unknown): boolean {
   const block = object(value);
+  if (!optionalMetadata(block._meta) || !validAnnotations(block.annotations)) return false;
   if (block.type === "text") return typeof block.text === "string";
   if (block.type === "image" || block.type === "audio")
     return base64(block.data) && typeof block.mimeType === "string";
   if (block.type === "resource_link")
-    return absoluteUri(block.uri) && typeof block.name === "string";
+    return absoluteUri(block.uri) && typeof block.name === "string" &&
+      optionalString(block.title) && optionalString(block.description) && optionalString(block.mimeType) &&
+      (block.size === undefined || (typeof block.size === "number" && Number.isInteger(block.size) && block.size >= 0)) &&
+      (block.icons === undefined || (Array.isArray(block.icons) && block.icons.every(validIcon)));
   if (block.type === "resource") return validResourceContent(block.resource);
   return false;
 }
@@ -737,7 +758,7 @@ function validResourceContent(value: unknown): boolean {
     absoluteUri(content.uri) &&
     Object.hasOwn(content, "text") !== Object.hasOwn(content, "blob") &&
     (typeof content.text === "string" || base64(content.blob)) &&
-    (content.mimeType === undefined || typeof content.mimeType === "string")
+    optionalMetadata(content._meta) && optionalString(content.mimeType)
   );
 }
 
@@ -880,7 +901,7 @@ export function validatePromptResult(
       "tools",
       result.resultType === "input_required"
         ? "Not Tested"
-        : Array.isArray(result.messages) &&
+        : optionalString(result.description) && Array.isArray(result.messages) &&
             result.messages.every(
               (message) =>
                 ["user", "assistant"].includes(string(object(message).role)) &&

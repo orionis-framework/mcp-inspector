@@ -1,19 +1,28 @@
 export const connectionSetupEs: Record<string, string> = {
   "Orionis server setup": "Configurar el servidor Orionis",
-  "In a new slim_mcp application, run {command} and connect to {endpoint}. The default configuration already allows the public Inspector when CORS_ALLOW_ORIGINS is unset.":
-    "En una aplicación slim_mcp nueva, ejecuta {command} y conéctate a {endpoint}. La configuración predeterminada ya permite el Inspector público cuando CORS_ALLOW_ORIGINS está sin definir.",
-  "For a different Inspector origin or an existing CORS policy, merge the settings below into .env and restart Orionis. Keep any origins, methods and headers used by other clients.":
-    "Para otro origen del Inspector o una política CORS existente, integra los siguientes ajustes en .env y reinicia Orionis. Conserva los orígenes, métodos y cabeceras que usen otros clientes.",
+  "Run {list} in your application to find the HTTP route registered with Mcp.web(). The browser cannot connect to a local STDIO handle.":
+    "Ejecuta {list} en tu aplicación para identificar la ruta HTTP registrada con Mcp.web(). El navegador no puede conectarse a un identificador local de STDIO.",
+  "With the standard slim_mcp skeleton, run {command} and connect to {endpoint}. It allows the public Inspector when CORS_ALLOW_ORIGINS is unset. The framework core alone defaults to an empty MCP allowlist.":
+    "Con el esqueleto estándar slim_mcp, ejecuta {command} y conéctate a {endpoint}. El esqueleto permite el Inspector público cuando CORS_ALLOW_ORIGINS está sin definir. El núcleo del framework usa una lista de orígenes MCP vacía por defecto.",
+  "Protected HTTP endpoints": "Endpoints HTTP protegidos",
+  "Check the destination before entering credentials. For a protected Orionis route, select Authentication → Bearer token and paste only the personal access token (token guard) or JWT access token (jwt guard) in Credential. The Inspector adds the Bearer prefix. Never enter a refresh token or put credentials in a URL.":
+    "Verifica el destino antes de introducir credenciales. Para una ruta protegida de Orionis, elige Autenticación → Token Bearer y pega solo el token de acceso personal (guard token) o el token de acceso JWT (guard jwt) en Credencial. El Inspector añade el prefijo Bearer. Nunca introduzcas un token de renovación ni incluyas credenciales en la URL.",
+  "Orionis authenticates each POST independently. Disconnect before changing credentials and reconnect to refresh the catalog. Operations can be hidden or denied by server policies even after discovery succeeds.":
+    "Orionis autentica cada POST de forma independiente. Desconecta antes de cambiar las credenciales y vuelve a conectar para actualizar el catálogo. Las políticas del servidor pueden ocultar o denegar operaciones aunque el descubrimiento tenga éxito.",
+  "Orionis MCP authentication and authorization": "Autenticación y autorización MCP en Orionis",
+  "Browser access and CORS": "Acceso desde el navegador y CORS",
+  "If needed, merge these settings into the application's .env and restart Orionis. Preserve existing clients and allow only trusted origins.":
+    "Si es necesario, integra estos ajustes en el .env de tu aplicación y reinicia Orionis. Conserva la configuración de los clientes existentes y permite solo orígenes de confianza.",
   "Copy .env example": "Copiar ejemplo .env",
   "Environment example copied.": "Ejemplo de entorno copiado.",
   "Copy unavailable. Select and copy the example manually.":
     "No se pudo copiar. Selecciona y copia el ejemplo manualmente.",
   "This example includes the public inspector and this preview's origin. Retain only the origins you use.":
     "Este ejemplo incluye el inspector público y el origen de esta vista previa. Conserva únicamente los orígenes que utilices.",
-  "The wildcard permits request headers, including MCP parameter headers. CORS_ALLOW_ORIGINS must contain explicit HTTP(S) origins; MCP does not accept a wildcard origin.":
-    "El comodín permite los headers de las solicitudes, incluidos los de parámetros MCP. CORS_ALLOW_ORIGINS debe contener orígenes HTTP(S) explícitos; MCP no acepta un origen comodín.",
-  "config/mcp.py validates allowed_origins; config/http.py configures HTTP CORS. Both read CORS_ALLOW_ORIGINS in the standard Orionis configuration. A value already set in .env, even list:[], overrides the default passed to Env.get(...). Changing only the fallback in config/mcp.py does not configure HTTP CORS.":
-    "config/mcp.py valida allowed_origins; config/http.py configura CORS HTTP. Ambos leen CORS_ALLOW_ORIGINS en la configuración estándar de Orionis. Un valor definido en .env, incluso list:[], prevalece sobre el valor por defecto de Env.get(...). Cambiar solo el valor por defecto de config/mcp.py no configura CORS HTTP.",
+  "Orionis reflects the requested headers when CORS_ALLOW_HEADERS uses a wildcard. For a restricted list, permit Content-Type, MCP-Method, MCP-Protocol-Version, MCP-Name and any required Authorization, custom or Mcp-Param-* headers by their exact names.":
+    "Orionis devuelve los nombres de las cabeceras solicitadas cuando CORS_ALLOW_HEADERS usa un comodín. Si restringes la lista, permite Content-Type, MCP-Method, MCP-Protocol-Version, MCP-Name y, cuando corresponda, Authorization y los nombres exactos de las cabeceras personalizadas y Mcp-Param-*.",
+  "In a standard application, config/mcp.py and config/http.py both read CORS_ALLOW_ORIGINS. MCP checks the exact origin before CORS handles OPTIONS. Include the scheme, host and any nondefault port, without a path, trailing slash or wildcard. Setting list:[] rejects every request with an Origin header at the MCP layer.":
+    "En una aplicación estándar, config/mcp.py y config/http.py leen CORS_ALLOW_ORIGINS. MCP comprueba el origen exacto antes de que CORS atienda OPTIONS. Incluye esquema, host y puerto si difiere del predeterminado, sin ruta, barra final ni comodín. Con list:[], MCP rechaza toda solicitud que incluya la cabecera Origin.",
   "The inspector sends no cookies. You do not need to enable CORS_ALLOW_CREDENTIALS for it. In the standard Orionis HTTP pipeline, CORS handles OPTIONS; no separate MCP OPTIONS route is needed.":
     "El inspector no envía cookies. No necesitas activar CORS_ALLOW_CREDENTIALS para usarlo. En el flujo HTTP estándar de Orionis, CORS atiende OPTIONS; no necesitas registrar una ruta MCP OPTIONS adicional.",
   "What a successful preflight must include": "Qué debe incluir un preflight correcto",

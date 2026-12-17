@@ -203,19 +203,17 @@ export async function exportReportPdf(
 }
 
 function safeRequest(record: RequestRecord, secrets: string[] = []) {
-  return redact(
-    {
-      url: redactUrl(record.endpoint),
-      method: "POST",
-      headers: record.configuredHeaders,
-      body: record.request,
-    },
-    secrets,
-  ) as {
-    url: string;
-    method: string;
-    headers: Record<string, string>;
-    body: unknown;
+  const endpoint = new URL(record.endpoint);
+  const hidden = [...secrets, ...endpoint.searchParams.values()];
+  const safe = sanitizeRecord(
+    { ...record, response: undefined, events: [] },
+    (value) => redact(value, hidden),
+  );
+  return {
+    url: redact(redactUrl(endpoint.href), secrets),
+    method: "POST",
+    headers: safe.configuredHeaders,
+    body: safe.request,
   };
 }
 
@@ -236,7 +234,7 @@ export function requestAsCurl(
   const request = safeRequest(record, secrets);
   return [
     "# POSIX shell; redacted values must be replaced locally. cURL does not enforce browser CORS.",
-    `curl --request POST ${shellQuote(request.url)} \\`,
+    `curl --disable --globoff --request POST ${shellQuote(request.url)} \\`,
     ...Object.entries(request.headers).map(
       ([name, value]) => `  --header ${shellQuote(`${name}: ${value}`)} \\`,
     ),
@@ -299,7 +297,7 @@ export function requestAsPreflightCurl(
     "# POSIX shell; diagnostic preflight. cURL does not enforce browser CORS.",
     "# Header names only; no token, API key value or JSON-RPC payload is sent.",
     "# Replace redacted URL values locally if required. Redirects are not followed.",
-    "curl --include --request OPTIONS " + shellQuote(request.url) + " \\",
+    "curl --disable --globoff --include --max-time 20 --request OPTIONS " + shellQuote(request.url) + " \\",
     ...headers.map(
       (value, index) =>
         "  --header " +
@@ -327,7 +325,7 @@ export function requestAsPreflightPowerShell(
     ...(names.length ? ["Access-Control-Request-Headers: " + names.join(", ")] : []),
   ];
   return [
-    "curl.exe --include --max-time 20 --request OPTIONS " + quote(request.url) + " `",
+    "curl.exe --disable --globoff --include --max-time 20 --request OPTIONS " + quote(request.url) + " `",
     ...headers.map((value, index) =>
       "  --header " + quote(value) + (index < headers.length - 1 ? " `" : ""),
     ),
@@ -339,7 +337,7 @@ export function requestAsFetch(
   secrets: string[] = [],
 ): string {
   const request = safeRequest(record, secrets);
-  return `// Replace redacted credentials locally. The browser enforces CORS.\nconst response = await fetch(${JSON.stringify(request.url)}, {\n  method: "POST",\n  mode: "cors",\n  credentials: "omit",\n  redirect: "error",\n  headers: ${JSON.stringify(request.headers, null, 2)},\n  body: ${JSON.stringify(JSON.stringify(request.body))},\n  signal: AbortSignal.timeout(15000),\n});\nconsole.log(response.status, await response.text());\n`;
+  return `// Replace redacted credentials locally. The browser enforces CORS.\nconst response = await fetch(${JSON.stringify(request.url)}, {\n  method: "POST",\n  mode: "cors",\n  credentials: "omit",\n  redirect: "error",\n  cache: "no-store",\n  referrerPolicy: "no-referrer",\n  headers: ${JSON.stringify(request.headers, null, 2)},\n  body: ${JSON.stringify(JSON.stringify(request.body))},\n  signal: AbortSignal.timeout(15000),\n});\nconsole.log(response.status, await response.text());\n`;
 }
 
 /** Native Hermes YAML, verified against Orionis and Hermes configuration references. */
@@ -347,7 +345,7 @@ export function hermesConfig(endpoint: string): string {
   const url = new URL(endpoint);
   if (!["http:", "https:"].includes(url.protocol))
     throw new Error("Hermes requires an HTTP(S) MCP endpoint.");
-  return `# ~/.hermes/config.yaml — requires a Hermes release supporting MCP 2026-07-28\n# Credentials are intentionally omitted. Configure authentication locally.\nmcp_servers:\n  ORIONIS_MCP:\n    url: ${JSON.stringify(redactUrl(url.href))}\n    protocol: stateless\n    supports_parallel_tool_calls: false\n`;
+  return `# ~/.hermes/config.yaml — requires a Hermes release supporting MCP ${MCP_VERSION}\n# Credentials are intentionally omitted. Configure authentication locally.\nmcp_servers:\n  ORIONIS_MCP:\n    url: ${JSON.stringify(redactUrl(url.href))}\n    protocol: stateless\n    supports_parallel_tool_calls: false\n`;
 }
 
 export function downloadBlob(blob: Blob, filename: string): void {

@@ -59,11 +59,14 @@ function compile(schema: unknown): {
   const limit = guard(schema, 100_000);
   if (limit) return { result: invalid(limit, true) };
   const object = schema as Record<string, unknown>;
+  if (object.$async === true)
+    return { result: invalid("Asynchronous schemas cannot be validated in the inspector.", true) };
   const dialect = object.$schema;
   const use7 =
     dialect === "http://json-schema.org/draft-07/schema#" ||
     dialect === "https://json-schema.org/draft-07/schema#" ||
-    dialect === "http://json-schema.org/draft-07/schema";
+    dialect === "http://json-schema.org/draft-07/schema" ||
+    dialect === "https://json-schema.org/draft-07/schema";
   if (
     dialect !== undefined &&
     !use7 &&

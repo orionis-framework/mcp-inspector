@@ -91,6 +91,7 @@ export const useInspector = create<State>((set, get) => ({
       };
     }),
   connect: async (headers, timeout) => {
+    get().controller?.abort();
     get().client?.disconnect();
     const controller = new AbortController();
     let client: McpClient;
@@ -110,6 +111,8 @@ export const useInspector = create<State>((set, get) => ({
         busy: false,
         client: undefined,
         controller: undefined,
+        activeRecord: undefined,
+        selection: { kind: "overview" },
         snapshot: empty(),
         tests: [],
       });
@@ -121,6 +124,7 @@ export const useInspector = create<State>((set, get) => ({
       busy: true,
       connected: false,
       message: "Checking HTTP response and MCP discovery…",
+      activeRecord: undefined,
       snapshot: empty(),
       tests: [],
       selection: { kind: "overview" },
@@ -139,7 +143,7 @@ export const useInspector = create<State>((set, get) => ({
           ["Failed", "Blocked"].includes(test.status),
       );
       set({
-        snapshot: result.snapshot,
+        snapshot: { ...result.snapshot, records: result.snapshot.records.slice(-250) },
         tests: result.tests,
         connected: Boolean(result.snapshot.discovery),
         message: controller.signal.aborted
@@ -173,6 +177,7 @@ export const useInspector = create<State>((set, get) => ({
     );
     client?.disconnect();
     set({
+      endpoint: get().endpoint.split("?")[0],
       snapshot,
       tests,
       selection: { kind: "overview" },
@@ -186,9 +191,15 @@ export const useInspector = create<State>((set, get) => ({
   },
   run: async () => {
     const client = get().client;
-    if (!client) return;
+    if (!client || !get().connected || get().busy) return;
     const controller = new AbortController();
-    set({ busy: true, controller, message: "Running safe checks…", tests: [] });
+    set({
+      busy: true,
+      controller,
+      message: "Running safe checks…",
+      tests: [],
+      selection: { kind: "overview" },
+    });
     try {
       const result = await runSafeTests(client, {
         signal: controller.signal,
@@ -196,15 +207,19 @@ export const useInspector = create<State>((set, get) => ({
           if (get().client === client) set({ tests });
         },
       });
-      if (get().client === client)
+      if (get().client === client) {
+        const failed = result.tests.find((test) =>
+          test.id.startsWith("RUN-") && ["Failed", "Blocked"].includes(test.status)
+        );
         set((state) => ({
           snapshot: { ...result.snapshot, records: state.snapshot.records },
           connected: Boolean(result.snapshot.discovery),
           tests: result.tests,
           message: controller.signal.aborted
             ? "Safe checks cancelled; completed evidence retained."
-            : "Safe checks complete. Tool execution remains manual.",
+            : failed?.evidence ?? "Safe checks complete. Tool execution remains manual.",
         }));
+      }
     } catch (error) {
       if (get().client === client) set({ message: String(error) });
     } finally {

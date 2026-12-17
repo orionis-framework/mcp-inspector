@@ -41,7 +41,9 @@ reach static hosting logs; authentication should be entered in the session UI.
 
 Safe automated runs inspect discovery, catalogs and declared schemas. They do not invoke tools indiscriminately. `readOnlyHint` and other annotations come from the server and do not constitute a security guarantee. Manual operations show their destination; potentially destructive tools require confirmation.
 
-Optional authentication probes require explicit user selection. They must be limited to discovery and never reuse a real credential as an “invalid” token. This application is not a penetration-testing or load-testing platform. Concurrency and response/pagination limits bound browser work. Aborting an HTTP stream closes the client request; a server might already have performed a side effect, so cancellation is not a rollback guarantee.
+Optional authentication probes require approval for the current connection. They send discovery only, with no credentials or with a synthetic invalid credential. They refuse endpoints with query parameters because those can contain credentials. Probe results appear separately and do not affect ordinary request metrics or the server score. Aborting a stream closes the client request, but the server might already have performed a side effect.
+
+An MCP continuation can carry an opaque `requestState`. The transport can return it to the caller. The workspace masks it in displayed results, history and downloads. Header mirroring follows the same redaction decision as the original argument, including when the alias differs or the value is encoded.
 
 ## CORS, local networks and response visibility
 
@@ -67,4 +69,4 @@ Readiness is based on observed checks and coverage, not an audit certificate. Un
 
 Do not include live tokens, production request bodies or personal data in public issues. Use the repository's private security reporting facility when its owner enables it; otherwise contact the repository owner through an appropriate private channel. The repository is maintained by the Orionis Framework organization.
 
-Dependency policy: pnpm-workspace.yaml overrides DOMPurify to the patched 3.4.17+ release for editor/PDF transitive dependencies. Keep the lockfile and re-run pnpm audit --prod when updating. Monaco remote JSON Schema fetching is explicitly disabled, including untrusted document-level schema URLs.
+The workspace selects DOMPurify 3.5 or later in the 3.x series for the editor and PDF dependencies. Keep the lockfile and run `pnpm audit` when updating. Monaco remote JSON Schema fetching is explicitly disabled, including document-level schema URLs.

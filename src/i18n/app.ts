@@ -42,6 +42,13 @@ export const appEs: Record<string, string> = {
   "Authentication mode": "Modo de autenticación",
   "No authentication": "Sin autenticación",
   "Bearer token": "Token Bearer",
+  "Use the personal access token or JWT access token required by this route. Paste only the token, never a refresh token. The Inspector adds Bearer to every request.":
+    "Usa el token de acceso personal o el JWT de acceso que exige esta ruta. Pega solo el token de acceso. El Inspector añade Bearer a cada solicitud. Nunca pegues el token de renovación.",
+  "MCP authentication guide": "Guía de autenticación MCP",
+  "Enter a header name and credential or select No authentication.":
+    "Introduce el nombre de la cabecera y la credencial o selecciona Sin autenticación.",
+  "Paste the access token without the Bearer prefix or spaces.":
+    "Pega el token de acceso sin el prefijo Bearer ni espacios.",
   "API key header": "Header de clave API",
   "Header name": "Nombre del header",
   Credential: "Credencial",

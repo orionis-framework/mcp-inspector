@@ -68,7 +68,7 @@ export function calculateScore(
   const checked = serverChecks.filter(evaluated).length;
   const coverage = applicable ? Math.round((checked / applicable) * 100) : 0;
   const score = totalWeight ? Math.round(weightedScore / totalWeight) : null;
-  const failed = tests.some((test) => test.status === "Failed");
+  const failed = serverChecks.some((test) => test.status === "Failed");
   const insufficient =
     !hasDiscovery ||
     checked === 0 ||
@@ -94,7 +94,7 @@ export function calculateScore(
       ? "Not Ready"
       : insufficient
         ? "Not Verified"
-        : tests.some((test) => test.status === "Warning")
+        : serverChecks.some((test) => test.status === "Warning")
           ? "Ready with Warnings"
           : "Ready",
     coverage,

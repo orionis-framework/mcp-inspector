@@ -99,10 +99,6 @@ export const workspaceEs: Record<string, string> = {
   "Current inspector origin:": "Origen actual del inspector:",
   "The server policy must allow this exact origin.":
     "La política del servidor debe permitir este origen exacto.",
-  "For public deployment, also allow":
-    "Para el despliegue público, permite también",
-  "in the server's origin allowlist. Return a single allowed origin in Access-Control-Allow-Origin, never a list.":
-    "en la lista de orígenes autorizados del servidor. Responde con un solo origen permitido en Access-Control-Allow-Origin, nunca con una lista.",
   "The browser automatically sends OPTIONS before POST because the request uses JSON and MCP headers. The preflight must return a 2xx status and allow the origin, POST and requested headers. Rejected OPTIONS or a missing Access-Control-Allow-Origin prevents the browser from sending POST. The POST response also needs Access-Control-Allow-Origin.":
     "El navegador envía OPTIONS automáticamente antes del POST porque se usan JSON y headers MCP. El preflight debe responder con estado 2xx y permitir el origen, POST y los headers solicitados. Un OPTIONS rechazado o sin Access-Control-Allow-Origin impide que el navegador envíe el POST. La respuesta POST también necesita Access-Control-Allow-Origin.",
   "Illustrative MCP server configuration using this request's header names. OPTIONS must respond before requiring POST credentials. For tools, also allow their x-mcp-header mappings. Preflight details and unexposed headers are unavailable to this application.":

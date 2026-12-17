@@ -120,6 +120,8 @@ export interface RequestRecord {
   events: StreamEvent[];
   error?: { kind: ErrorKind; message: string; code?: number };
   cached?: boolean;
+  /** Mark deliberate discovery probes separately from normal traffic. */
+  authenticationProbe?: "anonymous" | "invalid-token";
 }
 export interface RequestOptions {
   signal?: AbortSignal;

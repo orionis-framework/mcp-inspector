@@ -21,7 +21,7 @@ export function Explorer() {
     name.toLowerCase().includes(query.toLowerCase());
   const item = (label: string, target: Selection, icon?: React.ReactNode) => (
     <button
-      key={target.kind + label}
+      key={target.kind + ":" + (target.name ?? label)}
       className={
         "tree-item " +
         (selection.kind === target.kind && selection.name === target.name

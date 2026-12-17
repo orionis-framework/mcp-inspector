@@ -78,19 +78,24 @@ export function headerBindings(schema: JsonSchema): HeaderBinding[] {
   return bindings;
 }
 
+/** Read the same exact property path in the original and sanitized arguments. */
+export function boundValue(binding: HeaderBinding, args: unknown): unknown {
+  let value = args;
+  for (const part of binding.path) {
+    if (!value || typeof value !== "object" || Array.isArray(value) || !Object.hasOwn(value, part))
+      return undefined;
+    value = (value as Record<string, unknown>)[part];
+  }
+  return value;
+}
+
 export function parameterHeaders(
-  schema: JsonSchema,
+  schema: JsonSchema | HeaderBinding[],
   args: Record<string, unknown>,
 ): Record<string, string> {
   const headers: Record<string, string> = {};
-  for (const binding of headerBindings(schema)) {
-    let value: unknown = args;
-    for (const part of binding.path) {
-      value =
-        value && typeof value === "object" && !Array.isArray(value) && Object.hasOwn(value, part)
-          ? (value as Record<string, unknown>)[part]
-          : undefined;
-    }
+  for (const binding of Array.isArray(schema) ? schema : headerBindings(schema)) {
+    const value = boundValue(binding, args);
     if (value === undefined || value === null) continue;
     if (
       (binding.type === "integer" && !Number.isSafeInteger(value)) ||

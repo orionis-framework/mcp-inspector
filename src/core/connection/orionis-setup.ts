@@ -8,6 +8,7 @@ export function orionisEnvironment(inspectorOrigin: string): string {
     if (
       ["http:", "https:"].includes(parsed.protocol) &&
       parsed.origin === inspectorOrigin &&
+      parsed.port !== "0" &&
       /^[a-z\d.:[\]-]+$/i.test(parsed.host) &&
       !origins.includes(parsed.origin)
     ) {

@@ -70,11 +70,13 @@ export const diagnosticsEs: Record<string, string> = {
     "Consulta el registro de la solicitud para ver los detalles.",
   "No discovery capabilities available; capability-dependent checks were not executed.":
     "No hay capacidades de descubrimiento disponibles; no se ejecutaron las comprobaciones que dependen de ellas.",
-  "Invalid parameter header mapping": "Mapeo inválido de parámetros a headers",
-  "Correct x-mcp-header annotations. The client excludes this tool as required by the HTTP binding.":
-    "Corrige las anotaciones x-mcp-header. El cliente excluye esta herramienta según lo exige el transporte HTTP.",
+  "Excluded tool definition": "Definición de herramienta excluida",
+  "Check the tool name, input schema and x-mcp-header mappings before execution.":
+    "Verifica el nombre de la herramienta, el esquema de entrada y los mapeos de x-mcp-header antes de ejecutarla.",
   "Explicit authorization is required for authentication probes.":
     "Se requiere autorización explícita para las pruebas de autenticación.",
+  "Authentication probes require an endpoint without query parameters. Connect to a URL without a query to avoid forwarding credentials.":
+    "Las pruebas de autenticación requieren un endpoint sin parámetros de consulta. Conéctate a una URL sin esos parámetros para evitar enviar credenciales.",
   "Discovery succeeded. Public discovery may be intentional; this does not establish whether tools are protected.":
     "El descubrimiento se completó. Puede ser público intencionalmente; esto no demuestra si las herramientas están protegidas.",
   "Probe failed.": "La prueba falló.",
@@ -90,8 +92,8 @@ export const diagnosticsEs: Record<string, string> = {
   "Configured HTTP headers": "Headers HTTP configurados",
   "Checks client-configured headers, not a packet capture or browser-managed headers.":
     "Comprueba los headers configurados por el cliente; no una captura de paquetes ni los headers gestionados por el navegador.",
-  "Mirror metadata and method headers; accept JSON and SSE.":
-    "Haz coincidir los metadatos y los headers de método; acepta JSON y SSE.",
+  "Mirror the protocol version, method and applicable name or URI in MCP headers. Accept JSON and SSE.":
+    "Incluye en los encabezados MCP la versión del protocolo, el método y, cuando corresponda, el nombre o la URI. Acepta JSON y SSE.",
   "JSON-RPC envelopes and identifiers":
     "Estructuras e identificadores JSON-RPC",
   "Return one result or error with the matching request ID.":
@@ -157,8 +159,8 @@ export const diagnosticsEs: Record<string, string> = {
     "Devuelve las entradas del catálogo como objetos.",
   "Resource URI and name": "URI y nombre del recurso",
   "Template URI and name": "URI y nombre de la plantilla",
-  "Supply a unique URI or valid RFC 6570 template and a string name. Existence requires a manual resource read.":
-    "Proporciona una URI única o una plantilla RFC 6570 válida y un nombre de texto. Para comprobar su existencia es necesario leer el recurso manualmente.",
+  "Use an absolute URI or RFC 6570 template and a name unique across resources and templates. Verify existence with a manual read.":
+    "Usa una URI absoluta o una plantilla RFC 6570 y un nombre único entre recursos y plantillas. Comprueba su existencia con una lectura manual.",
   "Declared media type": "Tipo de contenido declarado",
   "Use a registered media type or a valid custom MIME type.":
     "Usa un tipo de contenido registrado o un tipo MIME personalizado válido.",
@@ -252,6 +254,10 @@ export const diagnosticsEs: Record<string, string> = {
     "Se excedió el límite de profundidad o nodos de inspección.",
   "MCP schemas must be JSON Schema objects.":
     "Los esquemas MCP deben ser objetos JSON Schema.",
+  "Orionis tool input schemas must declare type object.":
+    "Los esquemas de entrada de las herramientas de Orionis deben declarar el tipo object.",
+  "Asynchronous schemas cannot be validated in the inspector.":
+    "El inspector no puede validar esquemas asíncronos.",
   "External schema references are not fetched. Supply a self-contained schema.":
     "No se descargan referencias externas de esquemas. Proporciona un esquema autónomo.",
   "Complex regular expressions require offline validation; browser execution is limited.":

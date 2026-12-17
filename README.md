@@ -44,21 +44,12 @@ browser history and static hosting logs. Analytics is not loaded on visits conta
 ```sh
 pnpm typecheck
 pnpm lint
-pnpm test
+pnpm audit
 pnpm build
-pnpm exec playwright install chromium
-pnpm test:e2e
 pnpm preview
 ```
 
-On Linux CI, use `pnpm exec playwright install --with-deps chromium`. Commit `pnpm-lock.yaml` when dependencies change. `pnpm build` runs TypeScript, Vite and `scripts/verify-build.mjs`; the latter verifies the static artifact, domain marker, root-based entry assets and absence of unresolved Node imports or internal API routes. Browser tests use controlled MCP mocks; they do not send commands to a real production server.
-
-`pnpm test:orionis` runs the Inspector client against the Orionis Python
-compiler, dispatcher and HTTP transport. To reproduce the compatibility check
-with the published Orionis 1.9.0 package, follow
-[the integration instructions](docs/ORIONIS_INTEGRATION.md). The
-[2026-11-14 compatibility audit](docs/AUDIT-2026-11-14.md) records the source revision,
-capability matrix, corrections and deliberate limitations.
+Commit `pnpm-lock.yaml` when dependencies change. The build runs TypeScript and Vite, then verifies the static artifact, domain marker, root-based entry assets and absence of unresolved Node imports or internal API routes. See [Connect an Orionis application](docs/ORIONIS_INTEGRATION.md) for HTTP, authentication and CORS examples with Orionis Framework 1.16.0.
 
 ## Visual identity
 
@@ -131,7 +122,7 @@ the filters actually acknowledged by the server, which may be narrower than requ
 
 Schema validation supports JSON Schema 2020-12 (the default) and draft-07. Remote references are never fetched. Schemas exceeding bounded browser inspection limits or requiring unavailable references are reported as not tested rather than being treated as invalid server schemas. Tool output schemas are checked against the raw response before sensitive values are removed from display and exports.
 
-See [the protocol notes](docs/PROTOCOL.md) and these references, checked during implementation on 2026-10-28:
+See [the protocol notes](docs/PROTOCOL.md) and the following references.
 
 - [Orionis MCP introduction](https://docs.orionis-framework.com/en/mcp/)
 - [Orionis HTTP and clients](https://docs.orionis-framework.com/en/mcp/http-and-clients/)
@@ -156,7 +147,9 @@ Add each custom authentication or `x-mcp-header` name your endpoint accepts. All
 
 ### Orionis environment variables
 
-The official `slim_mcp` project for Orionis 1.9.0 already allows the hosted Inspector. Start the project with `uv run orionis serve` and connect to `http://127.0.0.1:8000/mcp`. For a local Inspector or a project with custom origin settings, the **Orionis server setup** panel provides a copyable example. Apply the settings to your application's `.env` and restart Orionis.
+The official `slim_mcp` skeleton for Orionis 1.16.0 allows the hosted Inspector by default. The framework core starts with an empty MCP origin allowlist. Run `uv run orionis serve` in your application and connect to its configured address, usually `http://127.0.0.1:8000/mcp`. For a local Inspector or custom origin settings, use the **Orionis server setup** panel, merge the settings into the application’s `.env` and restart Orionis.
+
+For a protected route, open **Auth → Bearer token**. Supply the personal access token or JWT access token issued for that route, without the `Bearer` prefix. The Inspector sends one `Authorization` header per request. It never obtains or renews tokens. Successful discovery does not establish permission to invoke an individual tool.
 
 ```dotenv
 CORS_ALLOW_ORIGINS="list:['https://inspector.orionis-framework.com']"
@@ -209,14 +202,14 @@ The endpoint must be reachable from Hermes. Use a Hermes version supporting MCP 
 3. In **Settings → Pages → Custom domain**, save `inspector.orionis-framework.com`. Verify domain ownership at the account/organization level when applicable. The workflow verifies GitHub's configured Pages URL before deployment; a mismatch intentionally fails with an actionable message.
 4. In your DNS provider, create a **CNAME** for `inspector` targeting **`orionis-framework.github.io`**. Do not include the repository name or a URL scheme in that DNS target.
 5. Wait for GitHub's DNS check and certificate issuance, then enable **Enforce HTTPS** in Pages settings. The production URL must use HTTPS.
-6. Push to `master` or manually run **Validate and deploy GitHub Pages**. The workflow installs locked dependencies, runs lint, typecheck, unit tests, a static production build and Playwright integrations, then uploads **only `dist/`** and deploys it with the official GitHub Pages actions.
+6. Push to `master` or manually run **Validate and deploy GitHub Pages** on that branch. The workflow installs locked dependencies, runs ESLint, checks TypeScript, builds and verifies the static artifact, then uploads **only `dist/`** to GitHub Pages.
 7. Inspect the Actions deployment and `github-pages` environment result. Open the HTTPS custom domain, verify its certificate and assets, reload the root page, and test an MCP endpoint that explicitly permits the inspector origin. Check the Network panel for unexpected third-party requests and missing assets.
 
 `public/CNAME` is copied to `dist/CNAME` as a domain declaration/reference. **It does not substitute for the custom-domain setting in GitHub Pages for Actions deployments.** Vite uses `base: '/'` for the domain root. There are no deep routes requiring rewrites. This configuration intentionally targets the custom domain rather than a repository subpath.
 
 GitHub setup references: [custom Pages workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages), [custom-domain management](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site), [HTTPS](https://docs.github.com/en/pages/getting-started-with-github-pages/securing-your-github-pages-site-with-https).
 
-Only `dist/` is uploaded to Pages. Dependencies, test reports, traces, local screenshots and coverage output are excluded from Git. Tests and build configuration remain in the repository because the deployment workflow requires them.
+Keep local verification fixtures, traces, screenshots and generated reports outside the repository.
 
 ## Architecture and maintenance
 
@@ -232,11 +225,10 @@ src/editor           Localized, same-origin Monaco document
 src/seo              Shared public product copy and metadata
 scripts/seo.ts       Build-time static language pages and discovery files
 src/utils            Shared browser-safe helpers and redaction
-tests                Controlled unit and integration tests
-scripts              Build-time static artifact verification
+scripts/verify-build.mjs  Build-time static artifact verification
 .github/workflows    CI and GitHub Pages deployment
 ```
 
 MCP network calls belong to the HTTP client and go directly to the configured endpoint. Bundled Monaco workers and application assets load from the same static origin. Exports use local Blob/download APIs; PDF creation dynamically loads a bundled browser module. No runtime API key belongs in a `VITE_*` variable: those values are public build output. See [Security](docs/SECURITY.md) for the trust model and the review surface when adding network features.
 
-MIT licensed. Contributions should add tests for observable protocol behavior, preserve the static deployment, and distinguish confirmed failures from browser visibility limits. A future optional AI analysis adapter must be explicit, opt-in and separate from the deterministic rules; no LLM service is used by this version.
+MIT licensed. Verify observable protocol behavior against an authorized endpoint, preserve the static deployment and distinguish confirmed failures from browser visibility limits.

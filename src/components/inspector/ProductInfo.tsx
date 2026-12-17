@@ -5,6 +5,7 @@ import {
   SEO_IMAGE_WIDTH,
   SEO_IMAGE_HEIGHT,
   localePath,
+  mcpDocs,
 } from "@/seo/content";
 
 /** Shares its copy with the static HTML so users and crawlers get the same information. */
@@ -33,7 +34,7 @@ export function ProductInfo() {
         }
       >
         <a
-          href="https://docs.orionis-framework.com/en/mcp/"
+          href={mcpDocs(locale)}
           target="_blank"
           rel="noreferrer"
         >

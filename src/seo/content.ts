@@ -8,7 +8,8 @@ export const SEO_IMAGE_WIDTH = 1672;
 export const SEO_IMAGE_HEIGHT = 941;
 export const SEO_REPOSITORY =
   "https://github.com/orionis-framework/mcp-inspector";
-export const SEO_DOCS = "https://docs.orionis-framework.com/en/mcp/";
+export const mcpDocs = (locale: SeoLocale) =>
+  `https://docs.orionis-framework.com/${locale}/mcp/`;
 
 interface SeoContent {
   title: string;

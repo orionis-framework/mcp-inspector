@@ -1,5 +1,5 @@
 const sensitive =
-  /authorization|cookie|token|secret|password|passwd|api.?key|credential|private.?key/i;
+  /authorization|cookie|token|secret|password|passwd|api.?key|credential|private.?key|^requestState$/i;
 export function redactUrl(value: string): string {
   try {
     const url = new URL(value);
@@ -38,7 +38,12 @@ export function redact<T>(value: T, secrets: string[] = []): T {
       return Object.fromEntries(
         Object.entries(v).map(([k, x]) => [
           k,
-          sensitive.test(k) ? "[REDACTED]" : clean(x, depth + 1),
+          sensitive.test(k)
+            ? "[REDACTED]"
+            : k.toLowerCase() === "www-authenticate" && typeof x === "string" &&
+              /^Bearer error="invalid_(request|token)"$/i.test(x)
+              ? x
+              : clean(x, depth + 1),
         ]),
       );
     return v;

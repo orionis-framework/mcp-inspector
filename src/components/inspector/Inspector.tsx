@@ -39,7 +39,7 @@ const safeJson = (text: string) => {
 export function Inspector() {
   const { selection } = useInspector();
   if (selection.kind === "overview") return <Overview />;
-  return <Detail key={selection.kind + selection.name} />;
+  return <Detail key={selection.kind + ":" + selection.name} />;
 }
 function Detail() {
   const { t, locale } = useI18n();
@@ -50,6 +50,7 @@ function Detail() {
     dark,
     tests,
     connected,
+    busy,
     endpoint,
     activeRecord,
     setActiveRecord,
@@ -61,10 +62,10 @@ function Detail() {
   const [errorIsServer, setErrorIsServer] = useState(false);
   const display = <T,>(value: T): T => client?.sanitize(value) ?? redact(value);
   const captureError = (value: unknown) => {
-    setErrorIsServer(value instanceof McpError && value.code !== undefined);
+    setErrorIsServer(value instanceof McpError && value.kind === "protocol" && value.code !== undefined);
     setError(
       value instanceof SyntaxError
-        ? "Invalid JSON: " + value.message
+        ? "Invalid JSON"
         : value instanceof Error
           ? value.message
           : String(value),
@@ -78,6 +79,7 @@ function Detail() {
   const [completionType, setCompletionType] = useState("prompt");
   const [refName, setRefName] = useState("");
   const [argument, setArgument] = useState("");
+  const [context, setContext] = useState("");
   const [value, setValue] = useState("");
   const [streamEvents, setStreamEvents] = useState<unknown[]>([]);
   const tool = selection.kind === "tool"
@@ -90,6 +92,7 @@ function Detail() {
     ? snapshot.prompts.find((p) => p.name === selection.name) : undefined;
   useEffect(() => () => controller?.abort(), [controller]);
   const saveTests = (additional: TestResult[]) => {
+    if (useInspector.getState().client !== client) return;
     setChecks(additional);
     useInspector.setState((s) => ({
       tests: [
@@ -99,7 +102,7 @@ function Detail() {
     }));
   };
   const execute = async () => {
-    if (!client) return;
+    if (!client || !connected || busy || executing) return;
     setConfirm(false);
     setError("");
     setErrorIsServer(false);
@@ -175,6 +178,11 @@ function Detail() {
         if (data.resultType === "input_required")
           saveTests(validatePromptResult(prompt.name, data));
       } else if (selection.kind === "completions") {
+        const args = context.trim() ? JSON.parse(context) : undefined;
+        if (args !== undefined && (
+          !args || typeof args !== "object" || Array.isArray(args) ||
+          Object.values(args).some((v) => typeof v !== "string")
+        )) throw new Error("Completion context must be an object of string values.");
         const ref: CompletionReference =
           completionType === "prompt"
             ? { type: "ref/prompt", name: refName }
@@ -182,7 +190,7 @@ function Detail() {
         data = await client.complete(
           ref,
           { name: argument, value },
-          undefined,
+          args === undefined ? undefined : { arguments: args },
           opts,
         );
       } else if (selection.kind === "subscriptions") {
@@ -326,7 +334,7 @@ function Detail() {
     <div className="detail">
       <div className="breadcrumb">
         <Braces size={14} />
-        {t(selection.kind)} / {selection.name ?? t("Inspector")}
+        {t(selection.kind)} / {display(selection.name ?? t("Inspector"))}
       </div>
       <div className="section-heading">
         <h1>{String(display(title))}</h1>
@@ -472,6 +480,11 @@ function Detail() {
               <input value={value} onChange={(e) => setValue(e.target.value)} />
             </label>
           </div>
+          <label className="field">
+            <span>{t("Other arguments for completion (optional JSON object)")}</span>
+            <textarea value={context} rows={3} placeholder='{"language":"es"}'
+              onChange={(e) => setContext(e.target.value)} />
+          </label>
         </>
       )}
       {selection.kind === "subscriptions" && (
@@ -526,6 +539,7 @@ function Detail() {
           <Button
             disabled={
               !connected ||
+              busy ||
               !capability ||
               (selection.kind === "subscriptions" && !subscriptionAvailable)
             }

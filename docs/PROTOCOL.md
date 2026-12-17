@@ -1,6 +1,6 @@
 # Protocol implementation notes
 
-The HTTP contract was checked against [Orionis Framework 1.9.0](https://pypi.org/project/orionis/1.9.0/), which implements MCP `2026-07-28`. See the [release integration tests](ORIONIS_INTEGRATION.md) and the [earlier audit matrix](AUDIT-2026-11-14.md).
+The HTTP contract follows [Orionis Framework 1.16.0](https://github.com/orionis-framework/framework/tree/v1.16.0/orionis/mcp), which implements MCP `2026-07-28`. See [Connect an Orionis application](ORIONIS_INTEGRATION.md) for authentication, origin configuration and manual operations.
 Official references:
 
 - [MCP 2026-07-28 specification](https://modelcontextprotocol.io/specification/2026-07-28)
@@ -57,7 +57,9 @@ classified, and non-RPC 404 responses still identify missing HTTP routes.
 
 Finite JSON and request-scoped SSE are supported. The parser handles fragmented UTF-8 data, line-ending boundaries, comments and multi-line data events. Notifications and final responses are recorded; server-initiated JSON-RPC requests are rejected. A stream ending without a final response is incomplete evidence, not success. Subscription notifications require matching subscription IDs, an initial acknowledgment and an explicitly requested event type.
 
-AbortController cancels Fetch and body reading. HTTP cancellation does not guarantee a server rolled back business effects. Requests are never automatically replayed. The default finite timeout is 15 seconds. Subscriptions have no automatic timeout by default and must be cancelled explicitly. Inspection is bounded at 5 MB per response/stream, 500 retained events, 500 retained request records, 100 catalog pages and 10,000 catalog entries. Limits produce visible errors.
+AbortController cancels Fetch and body reading. HTTP cancellation does not guarantee a server rolled back business effects. Requests are never automatically replayed. The default finite timeout is 15 seconds. The workspace limits a manual subscription to 60 seconds and supports earlier cancellation. The underlying client defaults to no subscription timeout. Tool progress must carry the request's progress token and increase monotonically.
+
+Inspection is bounded at 5 MB per response or stream, 500 events, 100 catalog pages and 10,000 entries per listing. The transport retains up to 500 records. The workspace displays and exports its latest 250 requests and shows the latest 100 events in the live subscription panel.
 
 ## Header annotations
 
@@ -65,7 +67,7 @@ AbortController cancels Fetch and body reading. HTTP cancellation does not guara
 
 ## Cache isolation
 
-Only documented cacheable methods with valid positive `ttlMs` and a declared cache scope are cached. Each client instance owns its endpoint and authentication context; private results never cross instances. Keys include method and parameters, and each page is cached independently. Continuation results and requests with continuation fields are not cached. Change notifications invalidate the cache, and safe tests explicitly bypass it. Cache use is labeled in request history and excluded from network latency evidence.
+Only cacheable methods with a positive integer `ttlMs` and a declared cache scope are cached. HTTP `Cache-Control: no-store` or `no-cache` prevents reuse. Each client owns its endpoint and authentication context. Keys include method and parameters, and each page is cached independently. Continuation results and requests with continuation fields are never cached. Change notifications and authentication rejections clear cached data. Safe checks bypass the cache. The Inspector labels cache hits and excludes them from network latency estimates.
 
 Operational catalogs and opaque cursors are retained exactly in connection memory;
 redaction is applied to separate traffic records, exports and retained disconnected

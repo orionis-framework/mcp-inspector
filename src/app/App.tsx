@@ -42,9 +42,27 @@ import {
 import { useI18n } from "@/i18n/react";
 import { translateGenerated, type Locale } from "@/i18n";
 import { updatePageMetadata, localeFromPath } from "@/seo/browser";
+import { mcpDocs } from "@/seo/content";
 import { APP_VERSION } from "@/version";
 import { MCP_VERSION } from "@/types/mcp";
 import { sanitizeFinding, sanitizeScore } from "@/utils/sanitize";
+
+function parseHeaders(text: string): Record<string, string> {
+  const message = "Custom headers must be a JSON object of string values.";
+  let extra: unknown;
+  try {
+    extra = JSON.parse(text);
+  } catch {
+    // A native parse error can quote part of the credential.
+    throw new Error(message);
+  }
+  if (
+    !extra || typeof extra !== "object" || Array.isArray(extra) ||
+    Object.values(extra).some((value) => typeof value !== "string")
+  ) throw new Error(message);
+  return extra as Record<string, string>;
+}
+
 export default function App({ initialNotice = "" }: { initialNotice?: string }) {
   const { t, locale, setLocale } = useI18n();
   useEffect(() => {
@@ -85,20 +103,23 @@ export default function App({ initialNotice = "" }: { initialNotice?: string }) 
   const metric = metrics(s.snapshot.records);
   const connect = async () => {
     setNotice("");
+    setApproved(false);
     try {
-      const extra = JSON.parse(custom) as Record<string, unknown>;
-      if (
-        !extra ||
-        typeof extra !== "object" ||
-        Array.isArray(extra) ||
-        Object.values(extra).some((v) => typeof v !== "string")
-      )
-        throw new Error(
-          "Custom headers must be a JSON object of string values.",
-        );
-      const headers = { ...extra } as Record<string, string>;
-      if (mode === "bearer" && token) headers.Authorization = "Bearer " + token;
-      if (mode === "key" && token) headers[header] = token;
+      let headers = parseHeaders(custom);
+      if (mode !== "none") {
+        const name = mode === "bearer" ? "Authorization" : header.trim();
+        const credential = token.trim();
+        if (!name || !credential)
+          throw new Error("Enter a header name and credential or select No authentication.");
+        if (mode === "bearer" && /\s/.test(credential))
+          throw new Error("Paste the access token without the Bearer prefix or spaces.");
+        if (Object.keys(headers).some((key) => key.toLowerCase() === name.toLowerCase()))
+          throw new Error("Duplicate authentication header names are not allowed");
+        headers = {
+          ...headers,
+          [name]: mode === "bearer" ? "Bearer " + credential : credential,
+        };
+      }
       await s.connect(headers, timeout);
     } catch (e) {
       setNotice(String(e));
@@ -148,7 +169,7 @@ export default function App({ initialNotice = "" }: { initialNotice?: string }) 
       const snapshot = data();
       const secrets = [
         token,
-        ...Object.values(JSON.parse(custom) as Record<string, string>),
+        ...Object.values(parseHeaders(custom)),
       ].filter(Boolean);
       const blob =
         format === "pdf"
@@ -180,7 +201,7 @@ export default function App({ initialNotice = "" }: { initialNotice?: string }) 
           authorized: approved,
           signal: controller.signal,
           mode: probeMode,
-          headerName: mode === "key" ? header : "Authorization",
+          headerName: mode === "key" ? header.trim() : "Authorization",
         },
       );
       if (useInspector.getState().client !== client) return;
@@ -280,7 +301,7 @@ export default function App({ initialNotice = "" }: { initialNotice?: string }) 
           </span>
           <a
             className="docs-link"
-            href="https://docs.orionis-framework.com/en/mcp/"
+            href={mcpDocs(locale)}
             target="_blank"
             rel="noreferrer"
           >
@@ -317,6 +338,7 @@ export default function App({ initialNotice = "" }: { initialNotice?: string }) 
               value={s.endpoint}
               disabled={s.connected || s.busy}
               onChange={(e) => {
+                if (s.client) disconnect();
                 setNotice("");
                 s.setEndpoint(e.target.value);
               }}
@@ -516,7 +538,10 @@ export default function App({ initialNotice = "" }: { initialNotice?: string }) 
         <fieldset disabled={s.connected || s.busy}>
           <label className="field">
             <span>{t("Authentication mode")}</span>
-            <select value={mode} onChange={(e) => setMode(e.target.value)}>
+            <select value={mode} onChange={(e) => {
+              setToken("");
+              setMode(e.target.value);
+            }}>
               <option value="none">{t("No authentication")}</option>
               <option value="bearer">{t("Bearer token")}</option>
               <option value="key">{t("API key header")}</option>
@@ -541,6 +566,15 @@ export default function App({ initialNotice = "" }: { initialNotice?: string }) 
                 onChange={(e) => setToken(e.target.value)}
               />
             </label>
+          )}
+          {mode === "bearer" && (
+            <p className="muted">
+              {t("Use the personal access token or JWT access token required by this route. Paste only the token, never a refresh token. The Inspector adds Bearer to every request.")}
+              {" "}<a className="text-link" target="_blank" rel="noreferrer"
+                href={mcpDocs(locale) + "http-and-clients/#mcp-authentication"}>
+                {t("MCP authentication guide")}
+              </a>
+            </p>
           )}
           <label className="field">
             <span>{t("Additional headers (JSON)")}</span>
@@ -679,7 +713,7 @@ export default function App({ initialNotice = "" }: { initialNotice?: string }) 
             {t("Download Hermes config")}
           </Button>
           <a
-            href="https://docs.orionis-framework.com/en/mcp/http-and-clients/"
+            href={mcpDocs(locale) + "http-and-clients/"}
             target="_blank"
             rel="noreferrer"
             className="text-link"

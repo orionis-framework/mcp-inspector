@@ -1,95 +1,72 @@
-# Integration with the real Orionis implementation
+# Connect an Orionis application
 
-The optional integration suite exercises the Inspector's production `McpClient`
-against an installed Orionis Framework package or a source checkout. MCP
-responses are not mocked. The fixture compiles its own harmless tools, resources
-and prompts using `compile_server`, dispatches requests through
-`McpHttpTransport` and the real dispatcher, and serializes native responses with
-`ASGIResponseAdapter`. Native container scopes remain open for each response,
-including streams.
+The Inspector connects directly to an existing Orionis Framework 1.16.0 HTTP endpoint. The browser speaks MCP `2026-07-28`. A server registered only with `Mcp.local()` uses STDIO and has no browser URL.
 
-The fixture binds only `127.0.0.1` on an ephemeral port. Its small HTTP adapter is
-test infrastructure; it is not a production server. It never loads an Orionis
-application's bootstrap, `.env`, routes, credentials or business handlers.
+## Find the endpoint
 
-## Run
-
-Install this repository's locked Node dependencies. To test the published release,
-create a Python 3.14 environment with Orionis 1.9.0 and set `ORIONIS_PYTHON`
-to its executable. Leave `ORIONIS_FRAMEWORK_PATH` unset in this mode.
+In the application directory, run:
 
 ```sh
-uv venv --python 3.14 .venv
-uv pip install --python .venv 'orionis==1.9.0'
-ORIONIS_PYTHON="$PWD/.venv/bin/python" pnpm test:orionis
+uv run orionis mcp:list
 ```
 
-```powershell
-uv venv --python 3.14 .venv
-uv pip install --python .venv 'orionis==1.9.0'
-$env:ORIONIS_PYTHON = (Resolve-Path .venv/Scripts/python.exe).Path
-pnpm test:orionis
+Choose the HTTP route shown in the list. If the application is already running, use its existing base URL. Otherwise run `uv run orionis serve`. The official Slim MCP skeleton registers `Mcp.web("/mcp", ExampleServer)` in `routes/ai.py`. At the default address, enter `http://127.0.0.1:8000/mcp` in the Inspector. Use the actual scheme, port and path of your deployment.
+
+## Allow the browser origin
+
+The [hosted Inspector](https://inspector.orionis-framework.com/) sends the origin `https://inspector.orionis-framework.com`. The standard Slim MCP skeleton allows it by default. The core MCP configuration starts with an empty allowlist. In a standard application both `config/mcp.py` and `config/http.py` read `CORS_ALLOW_ORIGINS`. The MCP policy checks the exact origin before HTTP CORS processes preflight.
+
+If you also run a local Inspector, merge its printed origin into the existing application's configuration. For example, if the local preview runs on port 4173:
+
+```dotenv
+CORS_ALLOW_ORIGINS="list:['https://inspector.orionis-framework.com', 'http://127.0.0.1:4173']"
+CORS_ALLOW_METHODS="list:['POST']"
+CORS_ALLOW_HEADERS="list:['Content-Type', 'Accept', 'Authorization', 'MCP-Protocol-Version', 'MCP-Method', 'MCP-Name']"
+CORS_EXPOSE_HEADERS="list:['WWW-Authenticate']"
 ```
 
-For a source checkout, set `ORIONIS_FRAMEWORK_PATH`. The fixture imports that
-checkout and uses its project's interpreter unless `ORIONIS_PYTHON` is also set.
-With both variables unset, `pnpm test:orionis` uses the sibling `../framework`
-checkout and its `.venv`.
+Keep any other required entries. Include each custom authentication header and the `Mcp-Param-<alias>` fields used by your tools. The standard wildcard **header** policy also supports these fields. The MCP **origin** allowlist requires explicit HTTP(S) origins without trailing slashes. The middleware handles OPTIONS automatically. Restart Orionis after changing configuration.
 
-```sh
-ORIONIS_FRAMEWORK_PATH=/path/to/framework \
-ORIONIS_PYTHON=/path/to/framework/.venv/bin/python \
-pnpm test:orionis
-```
+Exposing `WWW-Authenticate` lets the Inspector explain a Bearer challenge. It does not grant access. If the browser hides that header or the entire response, the Inspector cannot infer the server's exact decision.
 
-Missing prerequisites fail explicitly. The suite is separate from `pnpm test`
-so the static application's normal CI does not silently depend on a sibling
-checkout. A CI job that provisions both repositories can invoke the same command.
-The child server is terminated after the suite; Python bytecode generation is
-disabled so verification leaves the framework checkout untouched.
+## Supply credentials
 
-## Verified behavior
+In **Auth**, choose the mode for the route before selecting **Connect**.
 
-The integration tests cover the following behaviors.
+| Orionis route | Inspector setting |
+| --- | --- |
+| Public route | Choose **No authentication**. |
+| Personal access token with the `token` guard | Choose **Bearer token** and paste the personal access token. |
+| JWT with the `jwt` guard | Choose **Bearer token** and paste the current access JWT. Never enter a refresh token. |
+| Application-specific API key | Choose **API key header** and enter the exact header name and value required by that application. |
 
-- Stateless discovery, server metadata, advertised capabilities and native
-  multi-page tool discovery.
-- UTF-8 `x-mcp-header` mirroring, named request headers and structured array output.
-- Operational tool names and enum values that also occur in an endpoint query,
-  while recorded URLs remain redacted.
-- Resource discovery, URI templates, reads and server-provided cache hints.
-- Prompt arguments and roles, and prompt/resource completions.
-- Explicitly empty required prompt arguments accepted by Orionis, distinguished
-  from omitted arguments that produce a protocol error.
-- Native MRTR `requestState` responses retained as incomplete results, without
-  automatic replay or completed-output validation.
-- Tool execution errors, invalid parameters and native JSON-RPC errors carried by
-  HTTP 404 (`-32601`) and HTTP 503 (`-32603`).
-- A real Orionis Origin-policy rejection reported as HTTP 403.
-- Native SSE progress notifications and a final tool response.
-- Cancellation of a running SSE request followed by a successful new request,
-  with no unhandled rejection.
-- Subscription acknowledgment, resource-change delivery, cache invalidation and
-  graceful stream completion from the native event bus.
+Enter only the token value. The Inspector adds `Authorization: Bearer …` to each POST. Do not duplicate it under **Additional headers**. Disconnect before changing an active credential. The Inspector does not send cookies, issue access tokens or renew expired credentials.
 
-The test-control routes `/__publish` and `/__finish` only drive event-bus changes
-and shutdown in this loopback fixture. They are not MCP methods or production
-features.
+The server chooses the guard and requires authentication through its middleware. An operation may also check permissions or token abilities and may be omitted from the catalog for a particular identity. Discovery alone cannot establish authorization to call a tool. See [Orionis authentication for MCP](https://docs.orionis-framework.com/en/mcp/http-and-clients/#mcp-authentication) for the server-side setup.
 
-The suite passed with Python 3.14.6 and the Orionis 1.9.0 distribution from PyPI.
+## Inspect the connection
 
-## Browser check with the published Slim MCP skeleton
+**Connect** runs `server/discover` followed by advertised catalog operations. A successful response lists the server's supported protocol versions, capabilities and available components. **Request Inspector** shows the request, HTTP status, JSON-RPC response, accessible headers and timings.
 
-The release check also used Chrome with the built Inspector and a separate
-application created by `orionis-installer==1.1.0` from `slim_mcp_1.x`. The
-skeleton served its standard `/mcp` route. With the local Inspector origin in
-`CORS_ALLOW_ORIGINS`, Chrome discovered the server and its catalogs, executed
-`echo`, read `docs://example/guide` and retrieved `greeting` with its default
-style. All eight MCP POSTs returned HTTP 200.
+With the standard Slim MCP catalog, try these operations manually:
 
-## Boundaries
+1. Select **echo** and enter `{"message":"  Hello, Orionis!  "}`. Choose **Execute tool**, review the destination and confirm. The returned text retains the spaces.
+2. Open **guide**, keep `docs://example/guide` and choose **Execute request** to read the text resource.
+3. Open **greeting**, enter `{"name":"Ada"}` and choose **Execute request**. The prompt uses the default style `friendly`. Add `"style":"formal"` to choose a different style.
 
-The automated transport suite uses Node Fetch. The browser check exercises CORS
-on loopback, and the Playwright suite covers the interface with controlled
-fixtures. Production TLS, deployment availability and reverse proxies require
-verification in the target environment.
+Other servers may advertise templates, completion or subscriptions. Expand a resource template to a concrete URI before reading it. For completion, supply the prompt name or template URI, the argument name and its partial value. Other known arguments belong in the optional JSON object, for example `{"language":"es"}`. The client sends it as `context.arguments`. A subscription listens only for the selected filters accepted by the server.
+
+## Interpret failures
+
+| Observation | Meaning and next step |
+| --- | --- |
+| Fetch exposes no HTTP response | Inspect the browser network panel and server logs for TLS, network, redirect, local-network and CORS issues. |
+| HTTP 400 with Bearer `invalid_request` | Check for duplicated Authorization headers, including headers added by a gateway. |
+| HTTP 401 with Bearer `invalid_token` | Verify the access token and its expiration. Obtain a valid access token from the application. |
+| HTTP 403 | Check the exact origin and route policy. A denied MCP operation may also carry JSON-RPC `-32602`. |
+| HTTP 404 | Check the route. JSON-RPC `-32601` indicates an unsupported method. |
+| HTTP 503 | Inspect the service and its dependencies. Orionis can return this status when JWT storage is unavailable. |
+| `isError: true` | The tool reported an execution failure. Review the arguments and response. |
+| `resultType: "input_required"` | The operation needs another interaction. The Inspector masks the continuation state and never retries automatically. |
+
+See [Protocol behavior](PROTOCOL.md) for limits and [Security](SECURITY.md) for the handling of credentials, evidence and exports.

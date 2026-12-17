@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { ProductInfo } from "./ProductInfo";
 import { useI18n } from "@/i18n/react";
+import { mcpDocs } from "@/seo/content";
 import {
   Activity,
   ArrowRight,
@@ -15,7 +16,7 @@ import { useInspector } from "@/stores/inspector";
 import { calculateScore, metrics } from "@/core/validation";
 import { Button } from "@/components/ui/button";
 export function Overview() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { snapshot, tests, connected, select } = useInspector();
   const score = calculateScore(tests, snapshot);
   const m = metrics(snapshot.records);
@@ -23,7 +24,7 @@ export function Overview() {
     "io.modelcontextprotocol/serverInfo"
   ] as Record<string, unknown> | undefined;
   const chart = snapshot.records
-    .filter((r) => !r.cached && (r.response !== undefined || r.error))
+    .filter((r) => !r.cached && !r.authenticationProbe && (r.response !== undefined || r.error))
     .map((r, i) => ({ n: i + 1, ms: Math.round(r.durationMs) }));
   return (
     <div className="overview">
@@ -197,7 +198,7 @@ export function Overview() {
           </div>
           <Button asChild variant="ghost" size="sm">
             <a
-              href="https://docs.orionis-framework.com/en/mcp/http-and-clients/"
+              href={mcpDocs(locale) + "http-and-clients/"}
               target="_blank"
               rel="noreferrer"
             >

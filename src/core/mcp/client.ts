@@ -21,7 +21,7 @@ import {
   type Tool,
   type ToolResult,
 } from "../../types/mcp";
-import { encodeHeader, headerBindings, parameterHeaders } from "./headers";
+import { boundValue, encodeHeader, headerBindings, parameterHeaders, type HeaderBinding } from "./headers";
 import { consumeSse } from "./sse";
 import {
   validateCompletionResult,
@@ -88,6 +88,17 @@ function httpFailure(status: number): string {
   return `HTTP ${status}: the endpoint rejected the request. Inspect the response and endpoint configuration.`;
 }
 
+/** Diagnose Bearer failures only when Fetch exposes the Orionis challenge. */
+function authenticationFailure(response: Response): string | undefined {
+  const challenge = response.headers.get("www-authenticate")?.trim() ?? "";
+  if (response.status === 400 && /^Bearer\s+error="invalid_request"$/i.test(challenge))
+    return "HTTP 400: invalid_request (Bearer). Send exactly one Authorization header.";
+  if (response.status === 401 && /^Bearer\s+error="invalid_token"$/i.test(challenge))
+    return "HTTP 401: invalid_token (Bearer). Check the access token and its expiration.";
+  if (response.status === 401 || response.status === 403)
+    return httpFailure(response.status);
+}
+
 /** Require an identifiable HTML block page, not a server payload mentioning a vendor. */
 function isNetworkBlockPage(body: string, contentType?: string): boolean {
   return (
@@ -103,6 +114,9 @@ export function validateEndpoint(endpoint: string): string {
   let url: URL;
   try {
     url = new URL(endpoint);
+    // URL() silently repairs missing authority slashes and backslashes in HTTP URLs.
+    if (!/^[a-z]+:\/\/[^/\\?#]/i.test(endpoint) || /[\s\\]/.test(endpoint) || url.port === "0")
+      throw new TypeError();
   } catch {
     throw new McpError(
       "validation",
@@ -119,7 +133,7 @@ export function validateEndpoint(endpoint: string): string {
       "validation",
       "Credentials in endpoint URLs are not allowed. Use authentication settings.",
     );
-  if (url.hash)
+  if (endpoint.includes("#"))
     throw new McpError("validation", "Endpoint URLs cannot contain fragments");
   return url.href;
 }
@@ -175,7 +189,7 @@ export class McpClient {
   >();
   private readonly controllers = new Set<AbortController>();
   private readonly activeHeaders = new Set<Record<string, string>>();
-  private readonly tools = new Map<string, Tool>();
+  private readonly toolBindings = new Map<string, HeaderBinding[]>();
   private readonly config: Pick<ClientOptions, "timeoutMs" | "onRecord">;
   private readonly instanceId = crypto.randomUUID();
   private discovery?: DiscoveryResult;
@@ -186,7 +200,12 @@ export class McpClient {
     this.config = { timeoutMs: config.timeoutMs, onRecord: config.onRecord };
     this.endpointValue = validateEndpoint(config.endpoint);
     this.headers = { ...config.headers };
+    const names = new Set<string>();
     for (const key of Object.keys(this.headers)) {
+      const name = key.toLowerCase();
+      if (names.has(name))
+        throw new McpError("validation", "Duplicate authentication header names are not allowed");
+      names.add(name);
       if (
         /^(mcp-|content-type$|accept$|host$|origin$|cookie$|referer$|sec-|proxy-)/i.test(
           key,
@@ -209,7 +228,8 @@ export class McpClient {
     this.secrets = [
       ...Object.values(this.headers).flatMap((value) => [
         value,
-        value.replace(/^Bearer\s+/i, ""),
+        value.trim(),
+        value.trim().replace(/^Bearer\s+/i, ""),
       ]),
       ...querySecrets,
     ].filter(Boolean);
@@ -228,7 +248,8 @@ export class McpClient {
     this.endpointValue = redactUrl(this.endpointValue);
     this.discovery = undefined;
     this.cache.clear();
-    this.tools.clear();
+    this.toolBindings.clear();
+    this.rejectedTools.length = 0;
   }
   private safe<T>(value: T): T {
     return redact(value, this.secrets) as T;
@@ -276,6 +297,8 @@ export class McpClient {
     // Substring redaction here changes requests (e.g. an endpoint's ?region=eu
     // must not replace "eu" inside an enum or a tool name). Evidence is separate.
     if (catalogs.has(method)) return structuredClone(result);
+    if (result.resultType === "input_required" && typeof result.requestState === "string")
+      return { ...this.safeResult(result), requestState: result.requestState };
     if (method === "server/discover")
       return {
         ...this.safeResult(result),
@@ -298,7 +321,6 @@ export class McpClient {
     method: string,
     params: JsonObject = {},
     options: RequestOptions = {},
-    extraHeaders: Record<string, string> = {},
   ): Promise<T> {
     if (this.disconnected)
       throw new McpError(
@@ -332,20 +354,42 @@ export class McpClient {
       Accept: "application/json, text/event-stream",
       "MCP-Protocol-Version": MCP_VERSION,
       "MCP-Method": method,
-      ...extraHeaders,
     };
-    if (["tools/call", "prompts/get", "resources/read"].includes(method))
-      headers["MCP-Name"] = encodeHeader(
-        String(method === "resources/read" ? params.uri : params.name),
-      );
+    const safeRequest = this.safeRequest(request);
+    const configuredHeaders = this.safeHeaders(headers);
+    if (method === "tools/call") {
+      const bindings = typeof params.name === "string" && this.toolBindings.get(params.name);
+      if (!bindings || !object(params.arguments))
+        throw new McpError("validation", "List and select a valid tool before executing it");
+      try {
+        const mirrored = parameterHeaders(bindings, params.arguments);
+        Object.assign(headers, mirrored);
+        Object.assign(configuredHeaders, this.safe(mirrored));
+        // A neutral header alias or Base64 encoding must not undo argument redaction.
+        for (const binding of bindings) {
+          if (Object.hasOwn(mirrored, binding.header) &&
+              boundValue(binding, params.arguments) !== boundValue(binding, safeRequest.params.arguments))
+            configuredHeaders[binding.header] = "[REDACTED]";
+        }
+      } catch (error) {
+        throw new McpError("validation", this.safe(error instanceof Error ? error.message : String(error)));
+      }
+    }
+    if (["tools/call", "prompts/get", "resources/read"].includes(method)) {
+      const field = method === "resources/read" ? "uri" : "name";
+      headers["MCP-Name"] = encodeHeader(String(params[field]));
+      configuredHeaders["MCP-Name"] = params[field] === safeRequest.params[field]
+        ? headers["MCP-Name"]
+        : "[REDACTED]";
+    }
     const record: RequestRecord = {
       id,
       endpoint: redactUrl(this.endpoint),
       method,
       startedAt: new Date().toISOString(),
       durationMs: 0,
-      request: this.safeRequest(request),
-      configuredHeaders: this.safeHeaders(headers),
+      request: safeRequest,
+      configuredHeaders,
       accessibleHeaders: {},
       bytes: 0,
       events: [],
@@ -363,6 +407,8 @@ export class McpClient {
       this.publish(record);
       return structuredClone(hit.value) as T;
     }
+    // A refresh invalidates the earlier result even when the new response rejects caching.
+    this.cache.delete(key);
     const controller = new AbortController();
     this.controllers.add(controller);
     this.activeHeaders.add(headers);
@@ -394,6 +440,8 @@ export class McpClient {
       });
       record.httpStatus = response.status;
       controller.signal.throwIfAborted();
+      const authFailure = authenticationFailure(response);
+      if (authFailure) this.clearCache();
       record.accessibleHeaders = this.safe(
         Object.fromEntries(response.headers.entries()),
       );
@@ -408,14 +456,13 @@ export class McpClient {
       if (!response.ok && contentType === "text/event-stream") {
         void response.body?.cancel().catch(() => undefined);
         throw new McpError(
-          response.status === 401 || response.status === 403
-            ? "authentication"
-            : "http",
-          httpFailure(response.status),
+          authFailure ? "authentication" : "http",
+          authFailure ?? httpFailure(response.status),
         );
       }
       if (contentType === "text/event-stream") {
         let accepted: SubscriptionFilter | undefined;
+        let previousProgress = -Infinity;
         record.bytes = await consumeSse(
           response,
           (event) => {
@@ -433,6 +480,8 @@ export class McpClient {
               envelope = data;
             } else {
               if (
+                "result" in data ||
+                "error" in data ||
                 typeof data.method !== "string" ||
                 !data.method.startsWith("notifications/")
               )
@@ -440,6 +489,16 @@ export class McpClient {
                   "protocol",
                   "Expected a JSON-RPC notification",
                 );
+              if (method === "tools/call" && data.method === "notifications/progress") {
+                const p = data.params;
+                if (!object(p) || p.progressToken !== id ||
+                    typeof p.progress !== "number" || !Number.isFinite(p.progress) ||
+                    p.progress <= previousProgress ||
+                    ("total" in p && !Number.isFinite(p.total)) ||
+                    ("message" in p && typeof p.message !== "string"))
+                  throw new McpError("protocol", "Invalid or uncorrelated tool progress notification");
+                previousProgress = p.progress;
+              }
               if (method === "subscriptions/listen") {
                 const p = object(data.params) ? data.params : {};
                 const meta = object(p._meta) ? p._meta : {};
@@ -522,10 +581,10 @@ export class McpClient {
           Number.isInteger(envelope.error.code) && typeof envelope.error.message === "string"
             ? envelope.error
             : undefined;
-        if (response.status === 401 || response.status === 403) {
+        if (authFailure) {
           throw new McpError(
             "authentication",
-            httpFailure(response.status),
+            authFailure,
             typeof rpcError?.code === "number" ? rpcError.code : undefined,
           );
         }
@@ -546,6 +605,7 @@ export class McpClient {
       if (
         !object(envelope) ||
         envelope.jsonrpc !== "2.0" ||
+        "method" in envelope ||
         "result" in envelope === "error" in envelope
       )
         throw new McpError(
@@ -613,6 +673,7 @@ export class McpClient {
       controller.signal.throwIfAborted();
       if (
         cacheable.has(method) &&
+        !/(?:^|,)\s*no-(?:store|cache)\s*(?:,|=|$)/i.test(response.headers.get("cache-control") ?? "") &&
         result.resultType !== "input_required" &&
         !("inputResponses" in params) &&
         !("requestState" in params) &&
@@ -723,7 +784,7 @@ export class McpClient {
   async listTools(options?: RequestOptions): Promise<Tool[]> {
     const tools = await this.list<Tool>("tools/list", "tools", options);
     this.rejectedTools.length = 0;
-    this.tools.clear();
+    this.toolBindings.clear();
     const seen = new Set<string>();
     const duplicates = new Set<string>();
     for (const tool of tools) {
@@ -740,17 +801,18 @@ export class McpClient {
           !object(tool.inputSchema)
         )
           throw new Error("Tool name and inputSchema are required");
+        if (!/^[A-Za-z0-9_.-]{1,128}$/.test(tool.name) || tool.inputSchema.type !== "object")
+          throw new Error("Tool names must match [A-Za-z0-9_.-]{1,128} and inputSchema must declare type object");
         if (duplicates.has(tool.name))
           throw new Error(
             "Duplicate tool name is ambiguous and cannot be executed",
           );
-        headerBindings(tool.inputSchema);
-        this.tools.set(tool.name, tool);
+        this.toolBindings.set(tool.name, headerBindings(tool.inputSchema));
         return true;
       } catch (error) {
         this.rejectedTools.push({
-          name: String(tool?.name ?? "(unnamed)"),
-          reason: error instanceof Error ? error.message : String(error),
+          name: this.safe(typeof tool?.name === "string" ? tool.name : "(unnamed)"),
+          reason: this.safe(error instanceof Error ? error.message : String(error)),
         });
         return false;
       }
@@ -823,29 +885,7 @@ export class McpClient {
     args: JsonObject,
     options?: RequestOptions,
   ): Promise<ToolResult> {
-    const tool = this.tools.get(name);
-    if (!tool)
-      return Promise.reject(
-        new McpError(
-          "validation",
-          "List and select a valid tool before executing it",
-        ),
-      );
-    try {
-      return this.request(
-        "tools/call",
-        { name, arguments: args },
-        options,
-        parameterHeaders(tool.inputSchema, args),
-      );
-    } catch (error) {
-      return Promise.reject(
-        new McpError(
-          "validation",
-          error instanceof Error ? error.message : String(error),
-        ),
-      );
-    }
+    return this.request("tools/call", { name, arguments: args }, options);
   }
   readResource(uri: string, options?: RequestOptions): Promise<ResourceResult> {
     return this.request("resources/read", { uri }, options);

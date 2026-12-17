@@ -5,6 +5,16 @@ export const connectionEs: Record<string, string> = {
     "Endpoint MCP cargado desde el enlace. Revísalo y selecciona Conectar.",
   "The mcp query parameter is invalid. Use a complete HTTP or HTTPS URL without credentials or a fragment.":
     "El parámetro mcp no es válido. Usa una URL HTTP o HTTPS completa, sin credenciales ni fragmentos.",
+  "HTTP 400: invalid_request (Bearer). Send exactly one Authorization header.":
+    "HTTP 400: el servidor rechazó la solicitud Bearer (invalid_request). Envía una sola cabecera Authorization.",
+  "HTTP 401: invalid_token (Bearer). Check the access token and its expiration.":
+    "HTTP 401: el servidor rechazó el token Bearer (invalid_token). Comprueba su validez y fecha de expiración.",
+  "Duplicate authentication header names are not allowed":
+    "No se permiten nombres de cabeceras de autenticación duplicados",
+  "Invalid or uncorrelated tool progress notification":
+    "La notificación de progreso de la herramienta no es válida o no corresponde a esta solicitud",
+  "Tool names must match [A-Za-z0-9_.-]{1,128} and inputSchema must declare type object":
+    "Los nombres de herramientas deben cumplir [A-Za-z0-9_.-]{1,128} y el tipo de inputSchema debe ser object",
   "HTTP 404: endpoint path not found. An HTTP service responded; check the MCP URL and route.":
     "HTTP 404: no se encontró la ruta del endpoint. Un servicio HTTP respondió; revisa la URL y la ruta MCP.",
   "HTTP 410: this endpoint is no longer available. Check the current MCP URL.":
@@ -33,10 +43,19 @@ export const connectionEs: Record<string, string> = {
   "No accessible HTTP response": "No se pudo obtener una respuesta HTTP",
   "HTTP response received": "Respuesta HTTP recibida",
   "Review browser access and CORS": "Revisar el acceso desde el navegador y CORS",
+  "Expected preflight headers": "Cabeceras esperadas del preflight",
   "The browser did not expose an HTTP response. DNS, TLS certificates, firewall restrictions, CORS, mixed content or redirects may prevent access. This does not prove a CORS problem, a 404 or an invalid MCP server. Use the terminal check below to gather evidence.":
     "El navegador no expuso una respuesta HTTP. DNS, certificados TLS, restricciones del firewall, CORS, contenido mixto o redirecciones pueden impedir el acceso. Esto no demuestra un problema de CORS, un 404 ni un servidor MCP inválido. Usa la comprobación de terminal para obtener evidencia.",
-  "An HTTP response is available. Its status, content type and JSON-RPC discovery result are checked before MCP catalog tests. An HTTP response alone does not establish a valid MCP server.":
-    "Hay una respuesta HTTP disponible. Se comprueban su estado, tipo de contenido y resultado de descubrimiento JSON-RPC antes de probar los catálogos MCP. Una respuesta HTTP por sí sola no confirma un servidor MCP válido.",
+  "Open the Inspector over HTTP or HTTPS to check browser access.":
+    "Abre el Inspector mediante HTTP o HTTPS para comprobar el acceso desde el navegador.",
+  "For a protected Orionis route, check the configured guard and the access token's validity. Use Authentication to supply a single Bearer token. The Inspector cannot refresh an expired JWT.":
+    "Si la ruta de Orionis está protegida, comprueba el guard elegido y la validez del token de acceso. Envía un único token Bearer desde Autenticación. El Inspector no renueva los JWT expirados.",
+  "Orionis returns this combination when an operation is denied. Check authorize(), the current user's permissions and the access token's abilities.":
+    "Orionis devuelve esta combinación cuando se deniega una operación. Revisa authorize(), los permisos del usuario actual y los permisos del token de acceso.",
+  "Check the exact Inspector origin, endpoint middleware and gateway policy. HTTP 403 alone does not identify which check denied access.":
+    "Comprueba el origen exacto del Inspector, el middleware del endpoint y la política del gateway. El estado HTTP 403 por sí solo no identifica qué comprobación denegó el acceso.",
+  "The server returned a JSON-RPC error for {method}. Review the method, parameters and response in the request inspector.":
+    "El servidor devolvió un error JSON-RPC para {method}. Revisa el método, los parámetros y la respuesta en el inspector de solicitudes.",
   "A 404 means the requested route was not found on a responding server. A hostname that cannot be resolved is a DNS failure, not an HTTP 404.":
     "Un 404 significa que no se encontró la ruta solicitada en un servidor que respondió. Un nombre de host que no se puede resolver es un fallo de DNS, no un HTTP 404.",
   "Checking HTTP response and MCP discovery…": "Comprobando la respuesta HTTP y el descubrimiento MCP…",
