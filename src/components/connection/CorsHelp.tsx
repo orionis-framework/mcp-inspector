@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useInspector } from "@/stores/inspector";
 import { useI18n } from "@/i18n/react";
 import { translateGenerated } from "@/i18n";
-import type { RequestRecord } from "@/types/mcp";
+import { MCP_VERSION, type RequestRecord } from "@/types/mcp";
+import { connectionAdvice } from "@/core/connection/advice";
 import { TerminalDiagnostics } from "./TerminalDiagnostics";
 import {
   requestAsCurl,
@@ -13,25 +14,6 @@ import {
   requestAsJson,
 } from "@/core/reporting";
 import { Button } from "@/components/ui/button";
-
-function connectionAdvice(record: RequestRecord) {
-  const { error, httpStatus } = record;
-  if (httpStatus === undefined)
-    return "The browser did not expose an HTTP response. DNS, TLS certificates, firewall restrictions, CORS, mixed content or redirects may prevent access. This does not prove a CORS problem, a 404 or an invalid MCP server. Use the terminal check below to gather evidence.";
-  if (error?.kind === "authentication") {
-    if (httpStatus === 401)
-      return "For a protected Orionis route, check the configured guard and the access token's validity. Use Authentication to supply a single Bearer token. The Inspector cannot refresh an expired JWT.";
-    if (httpStatus === 403)
-      return error.code === -32602
-        ? "Orionis returns this combination when an operation is denied. Check authorize(), the current user's permissions and the access token's abilities."
-        : "Check the exact Inspector origin, endpoint middleware and gateway policy. HTTP 403 alone does not identify which check denied access.";
-    return;
-  }
-  if (error?.code !== undefined)
-    return "The server returned a JSON-RPC error for {method}. Review the method, parameters and response in the request inspector.";
-  if (httpStatus === 404)
-    return "A 404 means the requested route was not found on a responding server. A hostname that cannot be resolved is a DNS failure, not an HTTP 404.";
-}
 
 export function CorsHelp() {
   const { t, locale } = useI18n();
@@ -49,7 +31,7 @@ export function CorsHelp() {
         {rpcError && <code> — JSON-RPC {r.error.code}</code>}
       </p>
       <p>{rpcError && r.error.kind === "protocol" ? r.error.message : translateGenerated(r.error.message, locale)}</p>
-      {advice && <p>{t(advice, { method: r.method })}</p>}
+      {advice && <p>{t(advice, { method: r.method, version: MCP_VERSION })}</p>}
       <details open={r.httpStatus === undefined}>
         <summary>{t("Review browser access and CORS")}</summary>
         <PreflightHelp record={r} />
@@ -92,20 +74,20 @@ function PreflightHelp({ record }: { record: RequestRecord }) {
         </p>
         <p>
           {t(
-            "The browser automatically sends OPTIONS before POST because the request uses JSON and MCP headers. The preflight must return a 2xx status and allow the origin, POST and requested headers. Rejected OPTIONS or a missing Access-Control-Allow-Origin prevents the browser from sending POST. The POST response also needs Access-Control-Allow-Origin.",
+            "For cross-origin POST requests with JSON and MCP headers, the browser checks access with OPTIONS unless it has a cached preflight. Orionis normally returns 204 with the allowed origin and headers. The POST response must also allow this origin.",
           )}
         </p>
         <pre>
           {[
             "Access-Control-Allow-Origin: " + origin,
-            "Access-Control-Allow-Methods: POST, OPTIONS",
+            "Access-Control-Allow-Methods: POST",
             "Access-Control-Allow-Headers: " + names.join(", "),
             "Vary: Origin",
           ].join("\n")}
         </pre>
         <p>
           {t(
-            "Illustrative MCP server configuration using this request's header names. OPTIONS must respond before requiring POST credentials. For tools, also allow their x-mcp-header mappings. Preflight details and unexposed headers are unavailable to this application.",
+            "These sample response headers use the names from this request. Let OPTIONS succeed without credentials. For tools with x-mcp-header mappings, also allow the corresponding MCP-Param-<alias> headers.",
           )}
         </p>
       </details>
@@ -127,7 +109,7 @@ function PreflightHelp({ record }: { record: RequestRecord }) {
       </details>
       <p>
         {t(
-          "Inspect that response's status and Access-Control-Allow-* headers. This command sends no credentials and executes no MCP operation. A successful POST with cURL does not confirm browser access: cURL does not enforce CORS.",
+          "Inspect the status and Access-Control-Allow-* headers. This command sends only header names for authorization and executes no MCP operation. cURL does not enforce browser CORS.",
         )}
       </p>
       <TerminalDiagnostics origin={origin} requestedHeaders={names} />

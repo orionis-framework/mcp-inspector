@@ -99,14 +99,14 @@ export const workspaceEs: Record<string, string> = {
   "Current inspector origin:": "Origen actual del inspector:",
   "The server policy must allow this exact origin.":
     "La política del servidor debe permitir este origen exacto.",
-  "The browser automatically sends OPTIONS before POST because the request uses JSON and MCP headers. The preflight must return a 2xx status and allow the origin, POST and requested headers. Rejected OPTIONS or a missing Access-Control-Allow-Origin prevents the browser from sending POST. The POST response also needs Access-Control-Allow-Origin.":
-    "El navegador envía OPTIONS automáticamente antes del POST porque se usan JSON y headers MCP. El preflight debe responder con estado 2xx y permitir el origen, POST y los headers solicitados. Un OPTIONS rechazado o sin Access-Control-Allow-Origin impide que el navegador envíe el POST. La respuesta POST también necesita Access-Control-Allow-Origin.",
-  "Illustrative MCP server configuration using this request's header names. OPTIONS must respond before requiring POST credentials. For tools, also allow their x-mcp-header mappings. Preflight details and unexposed headers are unavailable to this application.":
-    "Configuración orientativa para el servidor MCP con los nombres de headers de esta solicitud. OPTIONS debe responder antes de exigir las credenciales del POST. Para herramientas, autoriza también sus mappings x-mcp-header. Los detalles del preflight y los headers no expuestos no están disponibles para esta aplicación.",
+  "For cross-origin POST requests with JSON and MCP headers, the browser checks access with OPTIONS unless it has a cached preflight. Orionis normally returns 204 with the allowed origin and headers. The POST response must also allow this origin.":
+    "Para solicitudes POST entre orígenes con JSON y cabeceras MCP, el navegador comprueba el acceso con OPTIONS salvo que tenga un preflight en caché. Orionis suele devolver 204 con el origen y las cabeceras permitidas. La respuesta a POST también debe permitir este origen.",
+  "These sample response headers use the names from this request. Let OPTIONS succeed without credentials. For tools with x-mcp-header mappings, also allow the corresponding MCP-Param-<alias> headers.":
+    "Estas cabeceras de respuesta de ejemplo usan los nombres de esta solicitud. Permite que OPTIONS responda sin credenciales. Si tus herramientas usan x-mcp-header, autoriza también las cabeceras MCP-Param-<alias> correspondientes.",
   "Check the preflight from a terminal":
     "Comprobar el preflight desde una terminal",
-  "Inspect that response's status and Access-Control-Allow-* headers. This command sends no credentials and executes no MCP operation. A successful POST with cURL does not confirm browser access: cURL does not enforce CORS.":
-    "Revisa el estado y los headers Access-Control-Allow-* de esa respuesta. Este comando no envía credenciales ni ejecuta una operación MCP. Que el POST funcione con cURL no confirma acceso desde el navegador: cURL no aplica CORS.",
+  "Inspect the status and Access-Control-Allow-* headers. This command sends only header names for authorization and executes no MCP operation. cURL does not enforce browser CORS.":
+    "Revisa el estado y las cabeceras Access-Control-Allow-*. Este comando solo envía los nombres de las cabeceras de autorización y no ejecuta ninguna operación MCP. cURL no aplica las restricciones CORS del navegador.",
   "Equivalent POST request": "Solicitud POST equivalente",
   "Export request": "Exportar solicitud",
 };

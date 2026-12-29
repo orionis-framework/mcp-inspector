@@ -29,6 +29,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Lint
         run: pnpm lint
+      - name: Test MCP compatibility
+        run: pnpm test
       - name: Typecheck, build and verify static artifact
         run: pnpm build
       - name: Upload static GitHub Pages artifact

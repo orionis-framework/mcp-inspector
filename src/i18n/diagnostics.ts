@@ -117,6 +117,15 @@ export const diagnosticsEs: Record<string, string> = {
   "Return resultType: complete for modern complete results.":
     "Devuelve resultType: complete para los resultados completos del protocolo actual.",
   "Malformed tool definition": "Definición de herramienta mal formada",
+  "Invalid MCP result metadata. Check namespaces, trace context and serverInfo.":
+    "Metadatos de resultado MCP no válidos. Revisa los espacios de nombres, el contexto de trazas y serverInfo.",
+  "Invalid MCP cache hints. Use a nonnegative integer ttlMs and public or private cacheScope.":
+    "Indicaciones de caché MCP no válidas. Usa un entero no negativo para ttlMs y public o private para cacheScope.",
+  "Invalid catalog metadata": "Metadatos de catálogo no válidos",
+  "A catalog entry contains invalid metadata, annotations or descriptive fields.":
+    "Una entrada del catálogo contiene metadatos, anotaciones o campos descriptivos no válidos.",
+  "Check _meta, title, description, icons, annotations and resource size against the Orionis declarations.":
+    "Contrasta _meta, title, description, icons, annotations y el tamaño del recurso con las declaraciones de Orionis.",
   "Tool catalog contains a non-object value.":
     "El catálogo de herramientas contiene un valor que no es un objeto.",
   "Return tool definitions as objects.":
@@ -170,8 +179,8 @@ export const diagnosticsEs: Record<string, string> = {
   "Return prompt definitions as objects.":
     "Devuelve las definiciones de prompts como objetos.",
   "Prompt identifier and arguments": "Identificador y argumentos del prompt",
-  "Use unique names and boolean required flags.":
-    "Usa nombres únicos y valores booleanos para required.",
+  "Use unique names, string titles and descriptions, and boolean required flags.":
+    "Usa nombres únicos, títulos y descripciones de texto, y valores booleanos para required.",
   "Transport encryption": "Cifrado del transporte",
   "No HTTP response accessible. A configured HTTPS URL alone does not verify transport security.":
     "No hay una respuesta HTTP accesible. Una URL HTTPS configurada no basta para verificar la seguridad del transporte.",
@@ -209,8 +218,8 @@ export const diagnosticsEs: Record<string, string> = {
   "Inspect failed request evidence; network or CORS failures do not establish an MCP server defect.":
     "Inspecciona la evidencia de las solicitudes fallidas; los fallos de red o CORS no demuestran un defecto del servidor MCP.",
   "Tool result content": "Contenido del resultado de la herramienta",
-  "The complete result must contain valid MCP content blocks and an optional boolean isError.":
-    "El resultado completo debe contener bloques de contenido MCP válidos y un campo isError booleano opcional.",
+  "Check MCP content blocks, metadata, finite structured data and the optional boolean isError.":
+    "Revisa los bloques MCP, los metadatos, los números finitos de los datos estructurados y el campo booleano opcional isError.",
   "Return content as an array of MCP content blocks.":
     "Devuelve content como un array de bloques de contenido MCP.",
   "Structured output validation": "Validación de salida estructurada",
@@ -250,10 +259,15 @@ export const diagnosticsEs: Record<string, string> = {
     "No se han evaluado comprobaciones del servidor.",
   "Cyclic or non-JSON input cannot be inspected.":
     "No se pueden inspeccionar entradas cíclicas o que no sean JSON.",
+  "MCP values must contain only finite JSON numbers.":
+    "Los valores MCP solo pueden contener números JSON finitos.",
   "Inspection depth or node limit exceeded.":
     "Se excedió el límite de profundidad o nodos de inspección.",
   "MCP schemas must be JSON Schema objects.":
     "Los esquemas MCP deben ser objetos JSON Schema.",
+  "Enter a JSON value": "Ingresa un valor JSON",
+  "Complete required fields and check JSON values.":
+    "Completa los campos obligatorios y revisa los valores JSON.",
   "Orionis tool input schemas must declare type object.":
     "Los esquemas de entrada de las herramientas de Orionis deben declarar el tipo object.",
   "Asynchronous schemas cannot be validated in the inspector.":

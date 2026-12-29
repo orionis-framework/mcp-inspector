@@ -18,12 +18,13 @@ export function TerminalDiagnostics({ origin, requestedHeaders }: { origin: stri
       <textarea
         id={inputId}
         rows={7}
-        maxLength={MAX_TERMINAL_CHARS}
+        // Retain one excess character so a truncated paste cannot look complete.
+        maxLength={MAX_TERMINAL_CHARS + 1}
         value={output}
         spellCheck={false}
         autoComplete="off"
         placeholder={t("Paste the most recent curl OPTIONS output, without credentials.")}
-        onChange={(event) => { setOutput(event.target.value); setResult(undefined); }}
+        onChange={(event) => { setOutput(event.target.value); setComplete(false); setResult(undefined); }}
       />
       <label className="terminal-complete" htmlFor={completeId}>
         <input id={completeId} type="checkbox" checked={complete} onChange={(event) => { setComplete(event.target.checked); setResult(undefined); }} />

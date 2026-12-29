@@ -18,6 +18,7 @@ const draft2020 = new Ajv2020(options);
 addFormats(draft7);
 addFormats(draft2020);
 const cache = new Map<string, ValidateFunction>();
+const nonFiniteNumber = "MCP values must contain only finite JSON numbers.";
 const ok = (): SchemaResult => ({ valid: true, schemaValid: true, errors: [] });
 const invalid = (message: string, limited = false): SchemaResult => ({
   valid: false,
@@ -40,6 +41,7 @@ function guard(value: unknown, maxBytes: number): string | undefined {
   function visit(node: unknown, depth: number): string | undefined {
     if (++count > 4_000 || depth > 32)
       return "Inspection depth or node limit exceeded.";
+    if (typeof node === "number" && !Number.isFinite(node)) return nonFiniteNumber;
     if (node && typeof node === "object") {
       for (const child of Object.values(node)) {
         const error = visit(child, depth + 1);
@@ -57,7 +59,7 @@ function compile(schema: unknown): {
   if (!schema || typeof schema !== "object" || Array.isArray(schema))
     return { result: invalid("MCP schemas must be JSON Schema objects.") };
   const limit = guard(schema, 100_000);
-  if (limit) return { result: invalid(limit, true) };
+  if (limit) return { result: invalid(limit, limit !== nonFiniteNumber) };
   const object = schema as Record<string, unknown>;
   if (object.$async === true)
     return { result: invalid("Asynchronous schemas cannot be validated in the inspector.", true) };
@@ -167,7 +169,7 @@ export function validateJsonSchema(
   if (!validator) return result;
   const limit = guard(data, 1_000_000);
   if (limit)
-    return { valid: false, schemaValid: true, errors: [limit], limited: true };
+    return { valid: false, schemaValid: true, errors: [limit], limited: limit !== nonFiniteNumber };
   try {
     const valid = validator(data) as boolean;
     return {

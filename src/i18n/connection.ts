@@ -54,6 +54,20 @@ export const connectionEs: Record<string, string> = {
     "Orionis devuelve esta combinación cuando se deniega una operación. Revisa authorize(), los permisos del usuario actual y los permisos del token de acceso.",
   "Check the exact Inspector origin, endpoint middleware and gateway policy. HTTP 403 alone does not identify which check denied access.":
     "Comprueba el origen exacto del Inspector, el middleware del endpoint y la política del gateway. El estado HTTP 403 por sí solo no identifica qué comprobación denegó el acceso.",
+  "Orionis detected a missing or mismatched MCP header. Compare the request body with MCP-Protocol-Version, MCP-Method, MCP-Name and any MCP-Param-<alias> headers. Check whether a proxy changed them.":
+    "Orionis detectó una cabecera MCP ausente o incoherente. Compara el cuerpo de la solicitud con MCP-Protocol-Version, MCP-Method, MCP-Name y las cabeceras MCP-Param-<alias> que correspondan. Comprueba si un proxy las modificó.",
+  "The endpoint rejected MCP {version}. Check the supported versions in the JSON-RPC error and verify that this URL serves the expected Orionis application.":
+    "El endpoint rechazó MCP {version}. Consulta las versiones compatibles en el error JSON-RPC y verifica que la URL corresponda a la aplicación Orionis esperada.",
+  "The MCP server does not support {method}. Check the protocol revision and advertised capabilities.":
+    "El servidor MCP no admite {method}. Revisa la versión del protocolo y las capacidades anunciadas.",
+  "Orionis requires Accept to include both application/json and text/event-stream. Check the headers received by the server.":
+    "Orionis exige que Accept incluya tanto application/json como text/event-stream. Comprueba las cabeceras recibidas por el servidor.",
+  "Check the payload size against MCP_MAX_REQUEST_SIZE, HTTP_MAX_BODY_SIZE and any proxy limits.":
+    "Compara el tamaño de la solicitud con MCP_MAX_REQUEST_SIZE, HTTP_MAX_BODY_SIZE y los límites del proxy.",
+  "Orionis expects one Content-Type header with the media type application/json. Check for missing or duplicate headers.":
+    "Orionis espera una sola cabecera Content-Type con el tipo de contenido application/json. Comprueba si hay cabeceras ausentes o duplicadas.",
+  "Check the server logs for unavailable dependencies or exhausted request capacity. Active MCP streams occupy slots until closed.":
+    "Consulta los registros del servidor para detectar dependencias no disponibles o límites de concurrencia alcanzados. Los flujos MCP activos ocupan capacidad hasta que se cierran.",
   "The server returned a JSON-RPC error for {method}. Review the method, parameters and response in the request inspector.":
     "El servidor devolvió un error JSON-RPC para {method}. Revisa el método, los parámetros y la respuesta en el inspector de solicitudes.",
   "A 404 means the requested route was not found on a responding server. A hostname that cannot be resolved is a DNS failure, not an HTTP 404.":
@@ -65,4 +79,7 @@ export const connectionEs: Record<string, string> = {
   "Command copied.": "Comando copiado.",
   "Copy failed. Select and copy the command manually.": "No se pudo copiar. Selecciona y copia el comando manualmente.",
   "Command for macOS / Linux": "Comando para macOS / Linux",
+  "Invalid UTF-8 in MCP response": "La respuesta MCP contiene una secuencia UTF-8 inválida",
+  "SSE stream exceeds the 500 event inspection limit":
+    "El flujo SSE supera el límite de inspección de 500 eventos",
 };

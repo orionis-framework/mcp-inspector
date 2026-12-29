@@ -1,6 +1,7 @@
 import { APP_VERSION } from "../../version";
 import { redact, redactUrl } from "../../utils/redact";
-import { sanitizeRecord } from "../../utils/sanitize";
+import { sanitizeRecord, sanitizeStreamEvent } from "../../utils/sanitize";
+import { validateResultMetadata } from "../validation/metadata";
 import {
   MCP_VERSION,
   type CompletionReference,
@@ -23,6 +24,7 @@ import {
 } from "../../types/mcp";
 import { boundValue, encodeHeader, headerBindings, parameterHeaders, type HeaderBinding } from "./headers";
 import { consumeSse } from "./sse";
+import { consumeUtf8, MAX_BYTES } from "./body";
 import {
   validateCompletionResult,
   validateDiscoveryResult,
@@ -72,7 +74,6 @@ const supported = new Set([
 ]);
 const object = (value: unknown): value is JsonObject =>
   !!value && typeof value === "object" && !Array.isArray(value);
-const MAX_BYTES = 5_000_000;
 
 function httpFailure(status: number): string {
   if (status === 404)
@@ -136,40 +137,6 @@ export function validateEndpoint(endpoint: string): string {
   if (endpoint.includes("#"))
     throw new McpError("validation", "Endpoint URLs cannot contain fragments");
   return url.href;
-}
-
-async function readBody(
-  response: Response,
-  signal: AbortSignal,
-): Promise<string> {
-  if (!response.body) return "";
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let text = "";
-  let size = 0;
-  const abort = () => {
-    void reader.cancel().catch(() => undefined);
-  };
-  signal.addEventListener("abort", abort, { once: true });
-  try {
-    while (true) {
-      signal.throwIfAborted();
-      const part = await reader.read();
-      signal.throwIfAborted();
-      if (part.done) return text + decoder.decode();
-      size += part.value.byteLength;
-      if (size > MAX_BYTES)
-        throw new McpError(
-          "protocol",
-          "Response exceeds the 5 MB inspection limit",
-        );
-      text += decoder.decode(part.value, { stream: true });
-    }
-  } finally {
-    signal.removeEventListener("abort", abort);
-    await reader.cancel().catch(() => undefined);
-    reader.releaseLock();
-  }
 }
 
 /** One immutable endpoint/authentication context. All caches and credentials die with this instance. */
@@ -398,6 +365,7 @@ export class McpClient {
     const hit = this.cache.get(key);
     if (
       !options.bypassCache &&
+      // A validator must see the original result, before sanitization for display or reuse.
       !options.validateResult &&
       hit &&
       hit.expires > Date.now()
@@ -451,6 +419,9 @@ export class McpClient {
         ?.trim()
         ?.toLowerCase();
       let envelope: unknown;
+      const trackBytes = (total: number) => {
+        record.bytes = total;
+      };
       // An HTTP error stream is not a successful MCP stream. Do not wait for an
       // unbounded error body and then misreport an already-observed status as a timeout.
       if (!response.ok && contentType === "text/event-stream") {
@@ -463,7 +434,7 @@ export class McpClient {
       if (contentType === "text/event-stream") {
         let accepted: SubscriptionFilter | undefined;
         let previousProgress = -Infinity;
-        record.bytes = await consumeSse(
+        await consumeSse(
           response,
           (event) => {
             const data = event.data;
@@ -489,9 +460,9 @@ export class McpClient {
                   "protocol",
                   "Expected a JSON-RPC notification",
                 );
-              if (method === "tools/call" && data.method === "notifications/progress") {
+              if (data.method === "notifications/progress") {
                 const p = data.params;
-                if (!object(p) || p.progressToken !== id ||
+                if (method !== "tools/call" || !object(p) || p.progressToken !== id ||
                     typeof p.progress !== "number" || !Number.isFinite(p.progress) ||
                     p.progress <= previousProgress ||
                     ("total" in p && !Number.isFinite(p.total)) ||
@@ -546,14 +517,16 @@ export class McpClient {
               )
                 this.clearCache();
             }
-            record.events.push(this.safe(event));
-            if (record.events.length > 500) record.events.shift();
-            options.onEvent?.(this.safe(event));
+            const safe = sanitizeStreamEvent(event, (value) => this.safe(value), id);
+            record.events.push(safe);
+            options.onEvent?.(structuredClone(safe));
             record.durationMs = performance.now() - started;
             this.publish(record);
             return envelope !== undefined;
           },
           controller.signal,
+          MAX_BYTES,
+          trackBytes,
         );
         if (envelope === undefined)
           throw new McpError(
@@ -561,8 +534,20 @@ export class McpClient {
             "SSE stream ended before a final JSON-RPC response",
           );
       } else {
-        const body = await readBody(response, controller.signal);
-        record.bytes = new TextEncoder().encode(body).byteLength;
+        let body = "";
+        try {
+          await consumeUtf8(response, controller.signal, (chunk) => {
+            body += chunk;
+            return false;
+          }, trackBytes);
+        } catch (error) {
+          // A broken HTTP error body cannot overturn an observed rejection.
+          if (response.ok) throw error;
+          throw new McpError(
+            authFailure ? "authentication" : "http",
+            authFailure ?? httpFailure(response.status),
+          );
+        }
         record.response = this.safe(body);
         if (isNetworkBlockPage(body, contentType))
           throw new McpError(
@@ -657,6 +642,7 @@ export class McpClient {
           "protocol",
           `Unrecognized resultType: ${String(result.resultType)}`,
         );
+      validateResultMetadata(method, result);
       if (result.resultType === "input_required") validateInputRequiredResult(method, result);
       if (method === "completion/complete") validateCompletionResult(result);
       if (
@@ -764,12 +750,13 @@ export class McpClient {
           "protocol",
           `${method} result must contain an array: ${field}`,
         );
-      entries.push(...(result[field] as T[]));
-      if (entries.length > 10000)
+      // Reject oversized pages before spreading the array into function arguments.
+      if (entries.length + result[field].length > 10000)
         throw new McpError(
           "protocol",
           "Catalog exceeds the 10,000 item inspection limit",
         );
+      entries.push(...(result[field] as T[]));
       if (result.nextCursor === undefined) return entries;
       if (typeof result.nextCursor !== "string" || seen.has(result.nextCursor))
         throw new McpError("protocol", "Invalid or repeated pagination cursor");

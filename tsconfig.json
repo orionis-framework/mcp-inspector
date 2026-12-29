@@ -19,5 +19,5 @@
     },
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "scripts/seo.ts", "vite.config.ts"]
+  "include": ["src", "tests", "scripts/seo.ts", "vite.config.ts"]
 }

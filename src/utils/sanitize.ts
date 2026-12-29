@@ -1,4 +1,4 @@
-import { MCP_VERSION, type RequestRecord } from "../types/mcp";
+import { MCP_VERSION, type RequestRecord, type StreamEvent } from "../types/mcp";
 import { APP_VERSION } from "../version";
 
 export type Sanitizer = <T>(value: T) => T;
@@ -64,6 +64,7 @@ const notifications = new Set([
 const errorKinds = new Set([
   "network", "authentication", "http", "protocol", "timeout", "cancelled", "validation",
 ]);
+const clientRequestId = (id: string) => /^orionis-[\da-f-]{36}-\d+$/i.test(id) ? id : undefined;
 
 function preserveEnvelope(value: unknown, safe: unknown, clientId?: string) {
   if (!object(value) || !object(safe)) return;
@@ -81,6 +82,9 @@ function preserveEnvelope(value: unknown, safe: unknown, clientId?: string) {
     const content = value[field];
     const safeContent = safe[field];
     if (!object(content) || !object(safeContent)) continue;
+    if (field === "params" && value.method === "notifications/progress" &&
+        clientId && content.progressToken === clientId)
+      safeContent.progressToken = clientId;
     const meta = content._meta;
     const safeMeta = safeContent._meta;
     if (clientId && object(meta) && object(safeMeta) &&
@@ -89,10 +93,17 @@ function preserveEnvelope(value: unknown, safe: unknown, clientId?: string) {
   }
 }
 
+/** Keep only correlations matching the client-generated ID, never arbitrary tokens. */
+export function sanitizeStreamEvent(event: StreamEvent, sanitize: Sanitizer, clientId: string): StreamEvent {
+  const safe = sanitize(event);
+  preserveEnvelope(event.data, safe.data, clientRequestId(clientId));
+  return safe;
+}
+
 /** Re-redaction of history must not change valid wire discriminators or client identity. */
 export function sanitizeRecord(record: RequestRecord, sanitize: Sanitizer): RequestRecord {
   const safe = sanitize(record);
-  const clientId = /^orionis-[\da-f-]{36}-\d+$/i.test(record.id) ? record.id : undefined;
+  const clientId = clientRequestId(record.id);
   if (clientId) safe.id = clientId;
   if (record.authenticationProbe) safe.authenticationProbe = record.authenticationProbe;
   if (methods.has(record.method)) safe.method = record.method;

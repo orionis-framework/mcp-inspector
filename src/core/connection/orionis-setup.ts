@@ -19,7 +19,8 @@ export function orionisEnvironment(inspectorOrigin: string): string {
   }
   return [
     `CORS_ALLOW_ORIGINS="list:[${origins.map((origin) => `'${origin}'`).join(", ")}]"`,
-    'CORS_ALLOW_METHODS="list:[\'POST\', \'OPTIONS\']"',
+    'CORS_ALLOW_METHODS="list:[\'POST\']"',
     'CORS_ALLOW_HEADERS="list:[\'*\']"',
+    'CORS_EXPOSE_HEADERS="list:[\'WWW-Authenticate\']"',
   ].join("\n");
 }

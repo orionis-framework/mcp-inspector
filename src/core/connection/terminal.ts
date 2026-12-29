@@ -37,17 +37,18 @@ function blockedPage(text: string): boolean {
 }
 
 const tokens = (value: string) => value.split(",").map((part) => part.trim().toLowerCase()).filter(Boolean);
+const invalidToken = (value: string) => !/^[!#$%&'*+.^_`|~\w-]+$/.test(value);
 
 export function analyzeTerminalOutput(input: string, options: TerminalOptions): TerminalFinding {
   if (input.length > MAX_TERMINAL_CHARS)
-    return finding("unknown", "Terminal output is too large", "The local analysis limit is 64 KiB of text.", "Paste only the most recent preflight attempt, without credentials.");
+    return finding("unknown", "Terminal output is too large", "The local analysis limit is 65,536 characters.", "Paste only the most recent preflight attempt, without credentials.");
   const text = input.replace(/\r\n?/g, "\n");
   const events: Event[] = [];
-  for (const match of text.matchAll(/^(?:<\s*)?HTTP\/(?:1\.[01]|2|3)\s+(\d{3})[^\n]*$/gm))
+  for (const match of text.matchAll(/^(?:<[ \t]*)?HTTP\/(?:1\.[01]|2|3)[ \t]+(\d{3})(?:[ \t][^\n]*)?$/gm))
     events.push({ index: match.index, end: match.index + match[0].length, status: Number(match[1]), proxy: /connection established/i.test(match[0]) });
-  for (const match of text.matchAll(/^\s*curl:\s*\((\d+)\)[^\n]*$/gm))
+  for (const match of text.matchAll(/^[ \t]*curl:[ \t]*\((\d+)\)[^\n]*$/gm))
     events.push({ index: match.index, end: match.index + match[0].length, code: Number(match[1]), tls: /SEC_E_UNTRUSTED_ROOT/i.test(match[0]) });
-  for (const match of text.matchAll(/^\s*(?:Error:\s*)?(?:net::)?(?:SEC_E_UNTRUSTED_ROOT|ERR_CERT_AUTHORITY_INVALID|ERR_NAME_NOT_RESOLVED)\b[^\n]*$/gm))
+  for (const match of text.matchAll(/^[ \t]*(?:Error:[ \t]*)?(?:net::)?(?:SEC_E_UNTRUSTED_ROOT|ERR_CERT_AUTHORITY_INVALID|ERR_NAME_NOT_RESOLVED)\b[^\n]*$/gm))
     events.push({ index: match.index, end: match.index + match[0].length, tls: !match[0].includes("NAME_NOT_RESOLVED"), dns: match[0].includes("NAME_NOT_RESOLVED") });
   events.sort((a, b) => a.index - b.index);
   let last = events.at(-1);
@@ -121,9 +122,11 @@ export function analyzeTerminalOutput(input: string, options: TerminalOptions): 
     return finding("cors", "Preflight does not allow this inspector origin", "The complete response has no single matching Access-Control-Allow-Origin. HTTP 200 and Allow: OPTIONS, POST do not grant browser CORS access.", "Configure CORS_ALLOW_ORIGINS for the inspector origin in Orionis, restart the application, and return Access-Control-Allow-Origin on both OPTIONS and POST responses.", status);
   // Fetch safelists POST. Its JSON body and MCP headers trigger the preflight.
   const methods = tokens((headers.get("access-control-allow-methods") ?? []).join(","));
-  if (methods.some((method) => !/^[!#$%&'*+.^_`|~\w-]+$/.test(method)))
-    return finding("cors", "Invalid preflight method list", "Access-Control-Allow-Methods contains a value outside the HTTP method token syntax.", "Return a comma-separated list of HTTP methods such as POST, OPTIONS.", status);
+  if (methods.some(invalidToken))
+    return finding("cors", "Invalid preflight method list", "Access-Control-Allow-Methods contains a value outside the HTTP method token syntax.", "List POST in CORS_ALLOW_METHODS. Orionis handles OPTIONS automatically.", status);
   const allowed = tokens((headers.get("access-control-allow-headers") ?? []).join(","));
+  if (allowed.some(invalidToken))
+    return finding("cors", "Invalid preflight header list", "Access-Control-Allow-Headers contains an invalid header name.", "List individual HTTP header names in CORS_ALLOW_HEADERS. For tools, use MCP-Param- followed by each actual alias.", status);
   const missing = options.requestedHeaders.map((name) => name.toLowerCase()).some((name) =>
     !allowed.includes(name) && !(allowed.includes("*") && name !== "authorization"));
   if (missing)

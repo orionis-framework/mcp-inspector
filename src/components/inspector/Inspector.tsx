@@ -10,6 +10,7 @@ import { Overview } from "./Overview";
 import { SchemaForm } from "./SchemaForm";
 import { Finding } from "@/components/diagnostics/Diagnostics";
 import {
+  absoluteUri,
   inspectSchema,
   validateJsonSchema,
   validateToolResult,
@@ -29,9 +30,9 @@ import { downloadBlob } from "@/core/reporting";
 import { redact, redactUrl } from "@/utils/redact";
 const JsonEditor = lazy(() => import("./JsonEditor"));
 const pretty = (value: unknown) => JSON.stringify(value, null, 2);
-const safeJson = (text: string) => {
+const safeJson = (text: string, sanitize: (value: unknown) => unknown) => {
   try {
-    return pretty(redact(JSON.parse(text)));
+    return pretty(sanitize(JSON.parse(text)));
   } catch {
     return undefined;
   }
@@ -90,6 +91,8 @@ function Detail() {
     ? snapshot.templates.find((r) => r.uriTemplate === selection.name) : undefined;
   const prompt = selection.kind === "prompt"
     ? snapshot.prompts.find((p) => p.name === selection.name) : undefined;
+  const invalidResource = (selection.kind === "resource" || selection.kind === "template")
+    && !absoluteUri(resourceUri);
   useEffect(() => () => controller?.abort(), [controller]);
   const saveTests = (additional: TestResult[]) => {
     if (useInspector.getState().client !== client) return;
@@ -102,7 +105,7 @@ function Detail() {
     }));
   };
   const execute = async () => {
-    if (!client || !connected || busy || executing) return;
+    if (!client || !connected || busy || executing || invalidResource) return;
     setConfirm(false);
     setError("");
     setErrorIsServer(false);
@@ -432,8 +435,12 @@ function Detail() {
             </span>
             <input
               value={resourceUri}
+              aria-invalid={invalidResource}
               onChange={(e) => setResourceUri(e.target.value)}
             />
+            {invalidResource && (
+              <small>{t("Enter an absolute URI and replace all template variables before reading.")}</small>
+            )}
           </label>
           <p className="muted">
             {t("MIME type:")}{" "}
@@ -454,7 +461,13 @@ function Detail() {
             <span>{t("Reference type")}</span>
             <select
               value={completionType}
-              onChange={(e) => setCompletionType(e.target.value)}
+              onChange={(e) => {
+                setCompletionType(e.target.value);
+                setRefName("");
+                setArgument("");
+                setValue("");
+                setContext("");
+              }}
             >
               <option value="prompt">{t("Prompt name")}</option>
               <option value="resource">{t("Resource template URI")}</option>
@@ -463,17 +476,34 @@ function Detail() {
           <label className="field">
             <span>{t("Reference")}</span>
             <input
+              list="completion-references"
               value={refName}
               onChange={(e) => setRefName(e.target.value)}
             />
+            <datalist id="completion-references">
+              {(completionType === "prompt"
+                ? snapshot.prompts.map((item) => item.name)
+                : snapshot.templates.map((item) => item.uriTemplate)
+              ).map((reference, index) => (
+                <option key={index} value={reference} />
+              ))}
+            </datalist>
           </label>
           <div className="field-grid">
             <label className="field">
               <span>{t("Argument name")}</span>
               <input
+                list="completion-arguments"
                 value={argument}
                 onChange={(e) => setArgument(e.target.value)}
               />
+              {completionType === "prompt" && (
+                <datalist id="completion-arguments">
+                  {snapshot.prompts.find((item) => item.name === refName)?.arguments?.map(
+                    (arg, index) => <option key={index} value={arg.name} />,
+                  )}
+                </datalist>
+              )}
             </label>
             <label className="field">
               <span>{t("Value to complete")}</span>
@@ -505,7 +535,7 @@ function Detail() {
                 false,
               resourceSubscriptions: snapshot.discovery?.capabilities.resources
                 ?.subscribe
-                ? ["resource://uri"]
+                ? snapshot.resources.slice(0, 1).map((item) => display(item.uri))
                 : [],
             })}
           </pre>
@@ -540,6 +570,8 @@ function Detail() {
             disabled={
               !connected ||
               busy ||
+              invalidResource ||
+              (selection.kind === "completions" && (!refName || !argument)) ||
               !capability ||
               (selection.kind === "subscriptions" && !subscriptionAvailable)
             }
@@ -616,7 +648,7 @@ function Detail() {
           {redactUrl(client?.endpoint ?? endpoint)}
         </code>
         <pre className="data-block">
-          {safeJson(json) ?? t("Invalid JSON")}
+          {safeJson(json, display) ?? t("Invalid JSON")}
         </pre>
         <div className="dialog-actions">
           <Button variant="secondary" onClick={() => setConfirm(false)}>

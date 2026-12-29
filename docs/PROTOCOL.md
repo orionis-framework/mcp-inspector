@@ -1,6 +1,6 @@
 # Protocol implementation notes
 
-The HTTP contract follows [Orionis Framework 1.16.0](https://github.com/orionis-framework/framework/tree/v1.16.0/orionis/mcp), which implements MCP `2026-07-28`. See [Connect an Orionis application](ORIONIS_INTEGRATION.md) for authentication, origin configuration and manual operations.
+The HTTP contract follows the [Orionis MCP implementation](https://github.com/orionis-framework/framework/tree/1.x/orionis/mcp). The Inspector tracks the tested [framework version](../src/version.ts) separately from the MCP protocol revision (`2026-07-28`) and its own package version. See [Connect an Orionis application](ORIONIS_INTEGRATION.md) for authentication, origin configuration and manual operations.
 Official references:
 
 - [MCP 2026-07-28 specification](https://modelcontextprotocol.io/specification/2026-07-28)

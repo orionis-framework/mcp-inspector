@@ -44,12 +44,13 @@ browser history and static hosting logs. Analytics is not loaded on visits conta
 ```sh
 pnpm typecheck
 pnpm lint
+pnpm test
 pnpm audit
 pnpm build
 pnpm preview
 ```
 
-Commit `pnpm-lock.yaml` when dependencies change. The build runs TypeScript and Vite, then verifies the static artifact, domain marker, root-based entry assets and absence of unresolved Node imports or internal API routes. See [Connect an Orionis application](docs/ORIONIS_INTEGRATION.md) for HTTP, authentication and CORS examples with Orionis Framework 1.16.0.
+Commit `pnpm-lock.yaml` when dependencies change. Run `pnpm test` for the offline MCP regression suite. The build runs TypeScript and Vite, then verifies the static artifact, domain marker, root-based entry assets and absence of unresolved Node imports or internal API routes. See [Connect an Orionis application](docs/ORIONIS_INTEGRATION.md) for HTTP, authentication and CORS examples with Orionis Framework 1.24.0.
 
 ## Visual identity
 
@@ -139,22 +140,26 @@ An indicative server-side response policy is:
 ```http
 Access-Control-Allow-Origin: https://inspector.orionis-framework.com
 Vary: Origin
-Access-Control-Allow-Methods: POST, OPTIONS
+Access-Control-Allow-Methods: POST
 Access-Control-Allow-Headers: Content-Type, Accept, Authorization, MCP-Protocol-Version, MCP-Method, MCP-Name, X-API-Key
+Access-Control-Expose-Headers: WWW-Authenticate
 ```
 
 Add each custom authentication or `x-mcp-header` name your endpoint accepts. Allow the exact development origin separately when testing locally. If the server sends diagnostic response headers such as `Retry-After` or `Server-Timing`, list them in `Access-Control-Expose-Headers` to make them readable in the Inspector.
 
 ### Orionis environment variables
 
-The official `slim_mcp` skeleton for Orionis 1.16.0 allows the hosted Inspector by default. The framework core starts with an empty MCP origin allowlist. Run `uv run orionis serve` in your application and connect to its configured address, usually `http://127.0.0.1:8000/mcp`. For a local Inspector or custom origin settings, use the **Orionis server setup** panel, merge the settings into the application’s `.env` and restart Orionis.
+Run `uv run orionis mcp:list` to find your HTTP route. Start the app with `uv run orionis serve` and connect to its configured address, usually `http://127.0.0.1:8000/mcp` for Slim MCP.
+
+Check the application's `.env` first. The installer can write `CORS_ALLOW_ORIGINS="list:[]"` when `config/mcp.py` exists. This blocks browser origins even though the Slim MCP skeleton trusts the hosted Inspector when the variable is unset. The core `McpConfig` defaults to an empty allowlist. Use **Orionis server setup** to add the exact Inspector origin to the application's trusted origins and restart Orionis.
 
 For a protected route, open **Auth → Bearer token**. Supply the personal access token or JWT access token issued for that route, without the `Bearer` prefix. The Inspector sends one `Authorization` header per request. It never obtains or renews tokens. Successful discovery does not establish permission to invoke an individual tool.
 
 ```dotenv
 CORS_ALLOW_ORIGINS="list:['https://inspector.orionis-framework.com']"
-CORS_ALLOW_METHODS="list:['POST', 'OPTIONS']"
+CORS_ALLOW_METHODS="list:['POST']"
 CORS_ALLOW_HEADERS="list:['*']"
+CORS_EXPOSE_HEADERS="list:['WWW-Authenticate']"
 ```
 
 Keep other origins and HTTP methods required by your application. The UI example also includes the current inspector origin when running locally. Retain only the origins you use. The wildcard above permits request **headers**, including custom authentication and MCP parameter headers; it does not permit arbitrary origins. For a narrower header policy, enumerate all header names used by your requests. MCP requires explicit HTTP(S) origins in `CORS_ALLOW_ORIGINS` and does not accept `*` there.
@@ -202,7 +207,7 @@ The endpoint must be reachable from Hermes. Use a Hermes version supporting MCP 
 3. In **Settings → Pages → Custom domain**, save `inspector.orionis-framework.com`. Verify domain ownership at the account/organization level when applicable. The workflow verifies GitHub's configured Pages URL before deployment; a mismatch intentionally fails with an actionable message.
 4. In your DNS provider, create a **CNAME** for `inspector` targeting **`orionis-framework.github.io`**. Do not include the repository name or a URL scheme in that DNS target.
 5. Wait for GitHub's DNS check and certificate issuance, then enable **Enforce HTTPS** in Pages settings. The production URL must use HTTPS.
-6. Push to `master` or manually run **Validate and deploy GitHub Pages** on that branch. The workflow installs locked dependencies, runs ESLint, checks TypeScript, builds and verifies the static artifact, then uploads **only `dist/`** to GitHub Pages.
+6. Push to `master` or manually run **Validate and deploy GitHub Pages** on that branch. The workflow installs locked dependencies, runs ESLint and MCP tests, checks TypeScript, builds and verifies the static artifact, then uploads **only `dist/`** to GitHub Pages.
 7. Inspect the Actions deployment and `github-pages` environment result. Open the HTTPS custom domain, verify its certificate and assets, reload the root page, and test an MCP endpoint that explicitly permits the inspector origin. Check the Network panel for unexpected third-party requests and missing assets.
 
 `public/CNAME` is copied to `dist/CNAME` as a domain declaration/reference. **It does not substitute for the custom-domain setting in GitHub Pages for Actions deployments.** Vite uses `base: '/'` for the domain root. There are no deep routes requiring rewrites. This configuration intentionally targets the custom domain rather than a repository subpath.

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { INSPECTOR_ORIGIN, orionisEnvironment } from "@/core/connection/orionis-setup";
 import { useI18n } from "@/i18n/react";
+import { mcpDocs } from "@/seo/content";
+import { ORIONIS_VERSION } from "@/version";
 
 export function OrionisSetup() {
   const { t, locale } = useI18n();
@@ -21,10 +23,10 @@ export function OrionisSetup() {
     <details className="connection-help orionis-setup">
       <summary>{t("Orionis server setup")}</summary>
       <p>
-        {t("Run {list} in your application to find the HTTP route registered with Mcp.web(). The browser cannot connect to a local STDIO handle.", { list: "uv run orionis mcp:list" })}
+        {t("In Orionis {version}, run {list} in your application and use the HTTP endpoint registered with Mcp.web(). The browser cannot connect to a local STDIO handle.", { version: ORIONIS_VERSION, list: "uv run orionis mcp:list" })}
       </p>
       <p>
-        {t("With the standard slim_mcp skeleton, run {command} and connect to {endpoint}. It allows the public Inspector when CORS_ALLOW_ORIGINS is unset. The framework core alone defaults to an empty MCP allowlist.", { command: "uv run orionis serve", endpoint: "http://127.0.0.1:8000/mcp" })}
+        {t("With the Slim MCP skeleton, run {command} and connect to {endpoint} at the default development address. Select echo and send a message to verify that the tool returns it unchanged.", { command: "uv run orionis serve", endpoint: "http://127.0.0.1:8000/mcp" })}
       </p>
       <h4>{t("Protected HTTP endpoints")}</h4>
       <p>
@@ -33,10 +35,13 @@ export function OrionisSetup() {
       <p>
         {t("Orionis authenticates each POST independently. Disconnect before changing credentials and reconnect to refresh the catalog. Operations can be hidden or denied by server policies even after discovery succeeds.")}
       </p>
-      <a href={`https://docs.orionis-framework.com/${locale}/mcp/http-and-clients/#mcp-authentication`} target="_blank" rel="noreferrer">
+      <a href={mcpDocs(locale) + "http-and-clients/#mcp-authentication"} target="_blank" rel="noreferrer">
         {t("Orionis MCP authentication and authorization")}
       </a>
       <h4>{t("Browser access and CORS")}</h4>
+      <p>
+        {t("The Orionis installer sets CORS_ALLOW_ORIGINS to list:[] for apps with config/mcp.py. Replace that empty list in .env to allow the Inspector. A standalone Slim MCP checkout trusts the hosted Inspector when the setting is absent. The core McpConfig defaults to an empty list.")}
+      </p>
       <p>
         {t("If needed, merge these settings into the application's .env and restart Orionis. Preserve existing clients and allow only trusted origins.")}
       </p>
@@ -58,7 +63,7 @@ export function OrionisSetup() {
         {t("In a standard application, config/mcp.py and config/http.py both read CORS_ALLOW_ORIGINS. MCP checks the exact origin before CORS handles OPTIONS. Include the scheme, host and any nondefault port, without a path, trailing slash or wildcard. Setting list:[] rejects every request with an Origin header at the MCP layer.")}
       </p>
       <p>
-        {t("The inspector sends no cookies. You do not need to enable CORS_ALLOW_CREDENTIALS for it. In the standard Orionis HTTP pipeline, CORS handles OPTIONS; no separate MCP OPTIONS route is needed.")}
+        {t("Orionis handles OPTIONS automatically. Allow POST. The Inspector sends no cookies and does not require CORS_ALLOW_CREDENTIALS. Exposing WWW-Authenticate lets it read Bearer challenges.")}
       </p>
       <h4>{t("What a successful preflight must include")}</h4>
       <p>
@@ -67,7 +72,7 @@ export function OrionisSetup() {
       <p>
         {t("CORS settings cannot fix an untrusted TLS certificate, an unresolved hostname or a firewall restriction. Compare the browser's network details with the credential-free terminal preflight and analyze its output in the connection diagnostics.")}
       </p>
-      <a href={`https://docs.orionis-framework.com/${locale}/mcp/stdio-and-configuration/`} target="_blank" rel="noreferrer">
+      <a href={mcpDocs(locale) + "stdio-and-configuration/"} target="_blank" rel="noreferrer">
         {t("Orionis MCP configuration reference")}
       </a>
     </details>

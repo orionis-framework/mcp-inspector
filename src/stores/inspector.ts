@@ -166,8 +166,13 @@ export const useInspector = create<State>((set, get) => ({
     get().controller?.abort();
     const client = get().client;
     const snapshot = client?.sanitize(get().snapshot) ?? get().snapshot;
-    // These records are already sanitized at the transport boundary.
-    snapshot.records = get().snapshot.records;
+    // Late callbacks are ignored once the client is detached. Close any
+    // in-flight rows here, retaining the already sanitized stream evidence.
+    snapshot.records = get().snapshot.records.map((record) =>
+      record.response === undefined && record.error === undefined
+        ? { ...record, error: { kind: "cancelled", message: "Request cancelled" } }
+        : record,
+    );
     if (client && snapshot.discovery && get().snapshot.discovery)
       snapshot.discovery.supportedVersions = get().snapshot.discovery!.supportedVersions.map(
         (version) => version === MCP_VERSION ? version : client.sanitize(version),

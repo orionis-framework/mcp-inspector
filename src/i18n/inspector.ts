@@ -47,6 +47,8 @@ export const inspectorEs: Record<string, string> = {
     "Argumentos (objeto JSON con valores de texto)",
   "Prompt arguments": "Argumentos del prompt",
   "Resource URI": "URI del recurso",
+  "Enter an absolute URI and replace all template variables before reading.":
+    "Escribe una URI absoluta y sustituye todas las variables de la plantilla antes de leer el recurso.",
   "(expand the template before reading)":
     "(expande la plantilla antes de leer)",
   "MIME type:": "Tipo MIME:",

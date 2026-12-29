@@ -6,6 +6,7 @@ import type {
 } from "../../types/mcp";
 import { MCP_VERSION } from "../../types/mcp";
 import { encodeHeader } from "../mcp/headers";
+import { finiteNumbers, validCacheHints, validIcons, validMetadata, validTimestamp } from "./metadata";
 import { inspectSchema, validateJsonSchema } from "./schema";
 import type { Category, Snapshot, TestResult, TestStatus } from "./types";
 export * from "./types";
@@ -35,7 +36,7 @@ function invalidLiteral(value: string): boolean {
   }
   return false;
 }
-const absoluteUri = (value: unknown): boolean =>
+export const absoluteUri = (value: unknown): boolean =>
   typeof value === "string" && scheme.test(value) && !invalidLiteral(value);
 const base64 = (value: unknown): boolean =>
   typeof value === "string" &&
@@ -43,7 +44,7 @@ const base64 = (value: unknown): boolean =>
   /^[A-Za-z0-9+/]*={0,2}$/.test(value);
 /** RFC 6570 syntax check; expansion and resource existence require a manual read. */
 export function validUriTemplate(value: unknown): boolean {
-  if (typeof value !== "string" || !value.length) return false;
+  if (typeof value !== "string" || !scheme.test(value)) return false;
   let valid = true;
   const remaining = value.replace(
     /\{([^{}]*)\}/g,
@@ -133,6 +134,22 @@ export function metrics(records: RequestRecord[]) {
 export function evaluate(snapshot: Snapshot): TestResult[] {
   const tests: TestResult[] = [];
   const add = (test: TestResult) => tests.push(test);
+  function checkMetadata(component: string, entry: Record<string, unknown>, validHints = true) {
+    if (validHints && validMetadata(entry._meta) && validIcons(entry.icons) &&
+        optionalString(entry.title) && optionalString(entry.description)) return;
+    add(
+      finding(
+        `MCP-CATALOG-METADATA:${component}`,
+        "Invalid catalog metadata",
+        "tools",
+        "Failed",
+        component,
+        "A catalog entry contains invalid metadata, annotations or descriptive fields.",
+        "Check _meta, title, description, icons, annotations and resource size against the Orionis declarations.",
+        `${BASE}/basic`,
+      ),
+    );
+  }
   const records = snapshot.records.filter(observed);
   const responses = records.filter((record) => record.response !== undefined);
   const rpcResponses = responses.filter(
@@ -349,6 +366,7 @@ export function evaluate(snapshot: Snapshot): TestResult[] {
       continue;
     }
     const key = `tool:${tool.name}`;
+    checkMetadata(key, tool, validToolAnnotations(tool.annotations));
     add(
       finding(
         `MCP-TOOL-NAME:${tool.name}`,
@@ -513,8 +531,12 @@ export function evaluate(snapshot: Snapshot): TestResult[] {
         continue;
       }
       const uri = string(kind === "resource" ? item.uri : item.uriTemplate);
-      const validUri =
-        kind === "template" ? scheme.test(uri) && validUriTemplate(uri) : absoluteUri(uri);
+      const validUri = kind === "template" ? validUriTemplate(uri) : absoluteUri(uri);
+      checkMetadata(
+        `${kind}:${uri}`,
+        item,
+        validAnnotations(item.annotations, false) && validSize(item.size) && optionalString(item.mimeType),
+      );
       add(
         finding(
           `MCP-${kind.toUpperCase()}-ID:${uri}`,
@@ -569,6 +591,7 @@ export function evaluate(snapshot: Snapshot): TestResult[] {
       );
       continue;
     }
+    checkMetadata(`prompt:${prompt.name}`, prompt);
     const argumentsList = Array.isArray(prompt.arguments)
       ? prompt.arguments
       : [];
@@ -579,6 +602,8 @@ export function evaluate(snapshot: Snapshot): TestResult[] {
         return (
           typeof arg.name === "string" &&
           arg.name.length > 0 &&
+          optionalString(arg.title) &&
+          optionalString(arg.description) &&
           (arg.required === undefined || typeof arg.required === "boolean")
         );
       }) &&
@@ -594,7 +619,7 @@ export function evaluate(snapshot: Snapshot): TestResult[] {
           : "Failed",
         `prompt:${prompt.name}`,
         `${argumentsList.length} argument definitions inspected.`,
-        "Use unique names and boolean required flags.",
+        "Use unique names, string titles and descriptions, and boolean required flags.",
         `${BASE}/server/prompts`,
       ),
     );
@@ -718,37 +743,38 @@ export function evaluate(snapshot: Snapshot): TestResult[] {
 }
 
 const optionalString = (value: unknown) => value === undefined || typeof value === "string";
-const optionalMetadata = (value: unknown) => value === undefined || isObject(value);
+const validSize = (value: unknown) =>
+  value === undefined || (typeof value === "number" && Number.isInteger(value) && value >= 0);
 
-function validAnnotations(value: unknown): boolean {
+function validToolAnnotations(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (!isObject(value) || !optionalString(value.title)) return false;
+  return ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"].every(
+    (field) => value[field] === undefined || typeof value[field] === "boolean",
+  );
+}
+
+function validAnnotations(value: unknown, content = true): boolean {
   if (value === undefined) return true;
   if (!isObject(value)) return false;
   const { audience, priority, lastModified } = value;
   return (audience === undefined || (Array.isArray(audience) &&
       audience.every((role) => role === "user" || role === "assistant"))) &&
     (priority === undefined || (typeof priority === "number" && priority >= 0 && priority <= 1)) &&
-    optionalString(lastModified);
-}
-
-function validIcon(value: unknown): boolean {
-  const { src, sizes, theme, mimeType } = object(value);
-  return typeof src === "string" && (src.startsWith("https://") || src.startsWith("data:")) &&
-    (sizes === undefined || (Array.isArray(sizes) && sizes.every((size) => typeof size === "string"))) &&
-    (theme === undefined || theme === "light" || theme === "dark") &&
-    optionalString(mimeType);
+    (lastModified === undefined || (typeof lastModified === "string" &&
+      (!content || validTimestamp(lastModified))));
 }
 
 function validContent(value: unknown): boolean {
   const block = object(value);
-  if (!optionalMetadata(block._meta) || !validAnnotations(block.annotations)) return false;
+  if (!validMetadata(block._meta) || !validAnnotations(block.annotations)) return false;
   if (block.type === "text") return typeof block.text === "string";
   if (block.type === "image" || block.type === "audio")
     return base64(block.data) && typeof block.mimeType === "string";
   if (block.type === "resource_link")
     return absoluteUri(block.uri) && typeof block.name === "string" &&
       optionalString(block.title) && optionalString(block.description) && optionalString(block.mimeType) &&
-      (block.size === undefined || (typeof block.size === "number" && Number.isInteger(block.size) && block.size >= 0)) &&
-      (block.icons === undefined || (Array.isArray(block.icons) && block.icons.every(validIcon)));
+      validSize(block.size) && validIcons(block.icons);
   if (block.type === "resource") return validResourceContent(block.resource);
   return false;
 }
@@ -758,7 +784,7 @@ function validResourceContent(value: unknown): boolean {
     absoluteUri(content.uri) &&
     Object.hasOwn(content, "text") !== Object.hasOwn(content, "blob") &&
     (typeof content.text === "string" || base64(content.blob)) &&
-    optionalMetadata(content._meta) && optionalString(content.mimeType)
+    validMetadata(content._meta) && optionalString(content.mimeType)
   );
 }
 
@@ -768,6 +794,8 @@ export function validateToolResult(
   outputSchema?: unknown,
 ): TestResult[] {
   const contentValid =
+    validMetadata(result._meta, "tools/call") &&
+    finiteNumbers(result.structuredContent) &&
     Array.isArray(result.content) &&
     result.content.every(validContent) &&
     (result.isError === undefined || typeof result.isError === "boolean");
@@ -780,7 +808,7 @@ export function validateToolResult(
       `tool:${toolName}`,
       contentValid
         ? `${result.content?.length ?? 0} valid content blocks returned${result.isError ? "; tool reported isError" : ""}.`
-        : "The complete result must contain valid MCP content blocks and an optional boolean isError.",
+        : "Check MCP content blocks, metadata, finite structured data and the optional boolean isError.",
       "Return content as an array of MCP content blocks.",
       `${BASE}/server/tools`,
     ),
@@ -876,7 +904,8 @@ export function validateResourceResult(
       "tools",
       result.resultType === "input_required"
         ? "Not Tested"
-        : Array.isArray(result.contents) &&
+        : validMetadata(result._meta, "resources/read") && validCacheHints(result) &&
+            Array.isArray(result.contents) &&
             result.contents.every(validResourceContent)
           ? "Passed"
           : "Failed",
@@ -901,7 +930,8 @@ export function validatePromptResult(
       "tools",
       result.resultType === "input_required"
         ? "Not Tested"
-        : optionalString(result.description) && Array.isArray(result.messages) &&
+        : validMetadata(result._meta, "prompts/get") &&
+            optionalString(result.description) && Array.isArray(result.messages) &&
             result.messages.every(
               (message) =>
                 ["user", "assistant"].includes(string(object(message).role)) &&
