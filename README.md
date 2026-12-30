@@ -1,194 +1,212 @@
-# Orionis MCP Inspector & Validator
+<p align="center">
+  <a href="https://inspector.orionis-framework.com/">
+    <img src="https://raw.githubusercontent.com/orionis-framework/.github/main/profile/assets/orionis.jpg" width="100%" alt="Orionis Framework — Cosmo reaches for a shooting star" />
+  </a>
+</p>
 
-**Inspect, Test & Validate Your MCP Servers**
+<p align="center">
+  <a id="orionis-mcp-inspector--validator"></a>
+  <strong>Orionis MCP Inspector &amp; Validator</strong><br />
+  Explore an MCP server, test its schemas and inspect each JSON-RPC exchange in your browser.
+</p>
 
-An independent React application for inspecting MCP `2026-07-28` stateless HTTP servers directly from a browser. The production artifact is the static `dist/` directory. GitHub Pages serves the application; the browser sends MCP traffic to the endpoint selected by its user. There is no application backend, proxy, database, serverless function or MCP relay. Ordinary visits load Google Analytics; endpoint links containing `mcp` do not.
+<p align="center">
+  <a href="https://inspector.orionis-framework.com/"><strong>Open Inspector</strong></a> &nbsp;&nbsp;
+  <a href="https://inspector.orionis-framework.com/es/"><strong>En español</strong></a> &nbsp;&nbsp;
+  <a href="#connect-a-server"><strong>Get started</strong></a> &nbsp;&nbsp;
+  <a href="docs/ORIONIS_INTEGRATION.md"><strong>Orionis setup</strong></a> &nbsp;&nbsp;
+  <a href="#local-development"><strong>Run locally</strong></a> &nbsp;&nbsp;
+  <a href="docs/SECURITY.md"><strong>Security</strong></a>
+</p>
 
-Deployment target: **https://inspector.orionis-framework.com/**. Source repository: [orionis-framework/mcp-inspector](https://github.com/orionis-framework/mcp-inspector). The deployment branch is `master`.
+<p align="center">
+  <a href="package.json"><img src="https://img.shields.io/github/package-json/v/orionis-framework/mcp-inspector?label=Inspector&amp;style=flat-square&amp;labelColor=152746&amp;color=007b91" alt="MCP Inspector version" /></a>
+  <a href="docs/PROTOCOL.md"><img src="https://img.shields.io/badge/MCP-2026--07--28-26659a?style=flat-square&amp;labelColor=152746" alt="MCP 2026-07-28 over stateless HTTP" /></a>
+  <a href="https://github.com/orionis-framework/mcp-inspector/actions/workflows/deploy.yml"><img src="https://img.shields.io/github/actions/workflow/status/orionis-framework/mcp-inspector/deploy.yml?branch=master&amp;label=Pages&amp;style=flat-square&amp;labelColor=152746" alt="Tests and GitHub Pages deployment on master" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-ffce54?style=flat-square&amp;labelColor=152746" alt="MIT license" /></a>
+</p>
 
-## Local development
+## Connect a server
 
-Use Node.js 24 and pnpm 11.25.0. Node is needed only for development, verification and building. Enable Corepack when supplied by your Node installation, or install the declared pnpm version using the [official pnpm installation instructions](https://pnpm.io/installation).
+Open the Inspector in [English](https://inspector.orionis-framework.com/) or [Spanish](https://inspector.orionis-framework.com/es/). Your browser sends requests directly to the endpoint you choose. GitHub Pages serves the static app. No installation or MCP relay is required.
 
-```sh
-pnpm install --frozen-lockfile
-pnpm dev
+1. Enter the full URL of a **stateless HTTP** endpoint that supports MCP `2026-07-28`. Use HTTPS for remote servers and allow the [Inspector origin](#cors-and-browser-limits) on your server.
+2. Open **Auth**. Choose **No authentication** for a public endpoint. For a protected endpoint, enter the API key and header name or paste the access token without the `Bearer` prefix.
+3. Select **Connect**. Open **Request Inspector** to see the `server/discover` POST, the response and the capabilities the server advertises.
+4. Select **Run All Safe Tests** to check the advertised catalogs, schemas and timings. This run never calls tools or reads resource contents.
+
+The Inspector does not support STDIO or the legacy `initialize` handshake. For Orionis, follow the [HTTP setup guide](docs/ORIONIS_INTEGRATION.md).
+
+[Inspect an HTTP server](https://docs.orionis-framework.com/en/mcp/testing/#inspect-an-http-server-in-the-browser) · [Inspeccionar un servidor HTTP](https://docs.orionis-framework.com/es/mcp/testing/#inspeccionar-un-servidor-http-desde-el-navegador)
+
+## Try the Slim MCP example
+
+From an existing Orionis application, list the registered transports and find the HTTP route, including any prefix.
+
+```bash
+uv run orionis mcp:list
 ```
 
-Open the URL printed by Vite. The inspector uses static English (`/`) and Spanish (`/es/`) entry pages. Both work on a direct visit or reload without server rewrites. Enter a full HTTP(S) MCP endpoint, configure authentication if needed, and connect. From an HTTPS deployment, use an HTTPS endpoint: browsers may block insecure mixed content. Loopback/local network access is also subject to browser permissions and network policy.
+Check [the application's origin settings](#orionis-environment-variables) and start the server with `uv run orionis serve` if needed. The Slim MCP starter normally serves `http://127.0.0.1:8000/mcp`. Opening that URL in a browser tab sends a GET and can return `405` even when the MCP POST works.
 
-### Open a server from a link
+Once connected to the standard Slim MCP example, select **echo** and enter this object under **Arguments · JSON**.
 
-Use the optional `mcp` query parameter to prefill the initial endpoint:
-
-```text
-https://inspector.orionis-framework.com/?mcp=https%3A%2F%2Fexample.com%2Fmcp
-https://inspector.orionis-framework.com/es/?mcp=http%3A%2F%2Flocalhost%3A8000%2Fmcp
+```json
+{
+  "message": "  Hello, Orionis!  "
+}
 ```
 
-Generate a link with `"https://inspector.orionis-framework.com/?mcp=" + encodeURIComponent(endpoint)`.
-Encoding the entire endpoint once preserves paths, ports and its own query parameters.
-Review the prefilled address and select **Connect**; opening a link never sends MCP
-requests automatically. The address remains editable. Reloading or reopening the
-link restores its initial address, and changing language preserves the link without
-reconnecting. If repeated, the first `mcp` value is used. Missing `mcp` preserves
-the original empty, manual connection flow.
+Choose **Execute tool**, review the destination and arguments, then confirm. The returned text preserves the spaces around the greeting. In **Request Inspector**, compare the `tools/call` request with the response.
 
-Empty or invalid values show a recoverable message. Only absolute HTTP(S) URLs
-without userinfo or fragments are accepted, through the same validator as manual
-connections. Local/private addresses are not arbitrarily blocked; browser network
-policies still apply. Keep credentials out of shared links: URLs can appear in
-browser history and static hosting logs. Analytics is not loaded on visits containing
-`mcp`, and the page sends no referrer.
+To read a resource, open **guide** and choose **Execute request** with `docs://example/guide`. To retrieve a prompt, select **greeting** and send `{"name":"Ada"}`. The result reads `Greet Ada in a friendly way.`
 
-```sh
-pnpm typecheck
-pnpm lint
-pnpm test
-pnpm audit
-pnpm build
-pnpm preview
-```
-
-Commit `pnpm-lock.yaml` when dependencies change. Run `pnpm test` for the offline MCP regression suite. The build runs TypeScript and Vite, then verifies the static artifact, domain marker, root-based entry assets and absence of unresolved Node imports or internal API routes. See [Connect an Orionis application](docs/ORIONIS_INTEGRATION.md) for HTTP, authentication and CORS examples with Orionis Framework 1.24.0.
-
-## Visual identity
-
-The workspace reuses the official Orionis website and documentation palette: blue accents, navy dark surfaces, gold primary actions and the unmodified official SVG in `public/favicon.svg`. Titillium Web (400, 600 and 700, Latin and Latin Extended) is served locally from `public/fonts`; JSON and code use local JetBrains Mono. Font licenses are included alongside the assets. No Google Fonts, font CDN or external branding request is needed. Theme tokens and font declarations live in `src/styles/index.css` and `src/styles/fonts.css`. The official Orionis name and logo identify the project; the code license does not grant trademark rights.
-
-## Languages
-
-The header language selector switches between **English** and **Español**. The root URL starts in English regardless of the browser language; `/es/` opens Spanish
-directly. Changing language updates the public URL and metadata without reloading or
-losing the connection, credentials, arguments or results. The selected language survives
-a reload through its URL; no private session data is stored in that URL.
-Interface labels, inspector-generated diagnostics, confirmations and readable HTML/PDF
-reports follow the selected language. JSON exports record the selected language while
-keeping canonical statuses and evidence for programmatic use. Names, descriptions,
-schemas, errors and payloads returned by MCP servers remain in their original language.
-
-Translations are bundled locally in `src/i18n`. Monaco loads its official local
-Spanish catalog in a same-origin static `editor.html` document so its menus can switch
-languages without reloading the workspace. No translation service or CDN is used. Some internal JSON language-service diagnostics
-remain in English because the installed worker does not include a Spanish catalog.
-
-## Search and sharing
-
-Vite generates real static HTML for both languages with visible product content,
-self-referencing canonical URLs, reciprocal hreflang links and an English x-default.
-The same product copy appears in the interactive workspace. Metadata and structured
-data describe the public product only; server names, endpoints, credentials and payloads
-never enter the page head. No server-side rendering or production Node process is used.
-
-The original supplied promotional PNG is hosted locally and used for Open Graph and
-Twitter large-image cards. Its recorded dimensions are 1672 × 941. JSON-LD describes
-the organization, website and web application without invented reviews or ratings.
-The internal editor document is marked noindex while remaining crawlable so robots
-can read that directive. The generated sitemap includes only the two public pages.
-Charts and the editor load on demand; the promotional image is not preloaded.
-
-- Sitemap: https://inspector.orionis-framework.com/sitemap.xml
-- Robots: https://inspector.orionis-framework.com/robots.txt
-
-Owners can submit the sitemap in their verified Google Search Console/Bing Webmaster
-Tools properties. Deployment does not claim search-engine submission, indexing or a
-guaranteed ranking. Social platforms may cache previews after publication.
+> [!IMPORTANT]
+> Tool calls can change real data. Review each call even when a tool describes itself as read-only. Cancelling the browser request cannot undo work the server has already performed.
 
 ## Workspace
 
-- **Explorer:** server identity and capabilities, tools, resources, templates, prompts, completions, diagnostics and history.
-- **Inspector:** schema-driven arguments and JSON editing; manual tool execution; resource reads and prompt retrieval; capability-gated advanced operations.
-- **Diagnostics:** specific findings with evidence, recommendations and source references. AI Readiness rules are heuristics, not MCP compliance claims.
-- **Request inspector:** configured request headers, browser-accessible response headers, JSON-RPC body, timing, events and errors. Copy sanitized JSON, cURL or Fetch examples.
-- **Reports:** local JSON, HTML and PDF downloads, including evidence, tests, coverage and recommendations. PDF preserves Unicode evidence using JSON escapes because it uses bundled PDF fonts; JSON and HTML retain ordinary Unicode text.
+<p align="center">
+  <a href="https://inspector.orionis-framework.com/">
+    <img src="public/images/orionis-mcp-inspector.png" width="100%" alt="Orionis MCP Inspector with a server overview, discovery response and tools for exploring and validating MCP servers" />
+  </a>
+</p>
 
-`Run All Safe Tests` performs discovery and metadata/catalog checks, validates schemas and gathers browser timings. It does **not** execute tools automatically. A tool's annotations are untrusted hints; review the endpoint and arguments before confirming potentially state-changing calls. Cancellation aborts the browser request; it cannot guarantee a server has rolled back work already started.
+| What you want to do | Where to look |
+| :--- | :--- |
+| **Explore a server** · Browse tools, prompts, resources and templates. | Explorer |
+| **Try an operation** · Fill in the schema-driven form or edit JSON. | Inspector |
+| **Trace a request** · Compare headers, JSON-RPC bodies, events and timings. Copy sanitized JSON, cURL or Fetch examples. | Request Inspector |
+| **Investigate a finding** · Review evidence, recommendations and source references. | Diagnostics |
+| **Share results** · Download a JSON, HTML or PDF report with checks and coverage. | Reports |
 
-Credentials and request history live in session memory. Do not paste production secrets into argument fields unless the chosen endpoint is entitled to receive them. Exporters redact known credentials and common sensitive keys, but cannot infer every business-specific secret. Review business data before sharing an exported report.
+Credentials and history stay in memory for the current session. The Inspector redacts known credentials and common sensitive keys. Review reports and copied requests for private business data before sharing them. See [how the Inspector handles sensitive data](docs/SECURITY.md).
 
-## Protocol support
+### Open a server from a link
 
-The client implements stateless per-request protocol metadata, HTTP header mirroring, JSON-RPC request/response identity validation, JSON and Fetch-readable SSE, timeout/cancellation, bounded pagination and memory-only caching. It never sends `initialize`, `notifications/initialized` or `Mcp-Session-Id`.
+Use `?mcp=` to prefill the endpoint. Review or edit the address, then choose **Connect**. Opening the link alone sends no MCP request.
 
-Implemented operations are `server/discover`, `tools/list`, `tools/call`, `resources/list`, `resources/templates/list`, `resources/read`, `prompts/list`, `prompts/get`, `completion/complete` and `subscriptions/listen`. Optional features are enabled from discovered capabilities. Missing optional tools/resources/prompts are not automatic protocol failures. Each request includes `MCP-Protocol-Version`, `MCP-Method` and required `_meta`; calls and reads include the applicable `MCP-Name`. Documented `x-mcp-header` schema fields are mirrored where supported by browser header rules.
+```js
+const endpoint = "https://example.com/mcp";
+const link = "https://inspector.orionis-framework.com/?mcp=" + encodeURIComponent(endpoint);
+```
 
-Advanced extensions such as elicitation, tasks and MCP Apps are not negotiated unless implemented. Returned content is treated as data, never executable HTML or instructions. The app cannot use STDIO transports from a static browser environment. Legacy handshake protocols are outside its scope.
+Use `/es/?mcp=` for Spanish. Encode the entire endpoint once, including its own query string. **Keep secrets out of links.** URLs can appear in browser history and hosting logs. Ordinary visits load Google Analytics. Visits containing `mcp` skip analytics, even for an empty or invalid value.
 
-The primary compatibility reference is the actual `framework/orionis/mcp` source.
-`input_required` results, including request-state-only MRTR continuations, are
-displayed as incomplete operations. This version has no continuation UI and never
-replays them automatically. Required prompt arguments may be empty strings when
-the server contract permits them. Subscription notifications are checked against
-the filters actually acknowledged by the server, which may be narrower than requested.
+<details>
+<summary><strong>Endpoint validation and language switching</strong></summary>
 
-Schema validation supports JSON Schema 2020-12 (the default) and draft-07. Remote references are never fetched. Schemas exceeding bounded browser inspection limits or requiring unavailable references are reported as not tested rather than being treated as invalid server schemas. Tool output schemas are checked against the raw response before sensitive values are removed from display and exports.
+The first `mcp` value wins. The Inspector accepts absolute HTTP(S) URLs without embedded credentials or fragments. Empty or invalid values leave the field editable. Without the parameter, you start with an empty field. Reloading the link restores the original address. The page sends no referrer.
 
-See [the protocol notes](docs/PROTOCOL.md) and the following references.
+### Languages
 
-- [Orionis MCP introduction](https://docs.orionis-framework.com/en/mcp/)
-- [Orionis HTTP and clients](https://docs.orionis-framework.com/en/mcp/http-and-clients/)
-- [Orionis advanced workflows](https://docs.orionis-framework.com/en/mcp/advanced-workflows/)
-- [MCP 2026-07-28 specification](https://modelcontextprotocol.io/specification/2026-07-28)
-- [MCP HTTP transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
+The root page opens in English and `/es/` opens in Spanish. Switching language updates the URL and metadata while keeping the active connection, arguments and results. Reloading clears session data. Server descriptions, errors and payloads keep their original language.
+
+The interface, diagnostics and HTML/PDF reports use the selected language. JSON exports retain canonical status values and record the language. PDF uses JSON escapes for Unicode evidence, while JSON and HTML preserve Unicode text.
+
+[Translations](src/i18n/) ship with the app. Monaco uses its local Spanish catalog in the same-origin `editor.html` document. Some JSON worker diagnostics remain in English.
+
+</details>
+
+## Scoring and coverage
+
+Read **score** and **coverage** together. A score of 100 with 60% coverage means the evaluated checks passed and 40% of applicable checks still lack evidence. A numeric score requires successful discovery and at least one evaluated server check.
+
+| Result | Interpretation |
+| :--- | :--- |
+| **Score** | Excellent (90–100), Needs Improvement (75–89) or Critical (0–74). |
+| **Coverage** | Evaluated checks divided by applicable checks. Blocked and untested checks lower coverage. |
+| **Readiness** | A failed eligible check gives `Not Ready`. Incomplete evidence can give `Not Verified` even with a high score. |
+
+<details>
+<summary><strong>Weights, warnings and evidence limits</strong></summary>
+
+The [scoring implementation](src/core/validation/score.ts) weights Protocol Compliance (30%), Tools &amp; Schemas (25%), Security (20%), Performance (15%) and AI Readiness (10%). Only evaluated categories contribute to the weighted average. A warning earns half credit. `Not Applicable` checks are excluded. AI Readiness findings are heuristics.
+
+If Fetch exposes no response, server evidence coverage is 0% and the score is `Not Verified`. Client configuration, an HTTPS address or an authentication challenge alone cannot establish server quality. A manual disconnect retains verified evidence. A failed fresh inspection cannot reuse a previous score.
+
+Without failures, readiness still needs complete coverage and evidence for protocol and security. Warnings yield `Ready with Warnings`, otherwise the result is `Ready`. Browser measurements include network and parsing time. Browser tests cannot establish every authorization decision, infrastructure control, rollback or session boundary.
+
+</details>
 
 ## CORS and browser limits
 
-The **MCP server** must accept the origin `https://inspector.orionis-framework.com`. The browser automatically performs an OPTIONS preflight when required. The app cannot override preflight, force forbidden headers or read headers that CORS does not expose. It never uses `no-cors` or a CORS proxy.
+Allow the exact origin `https://inspector.orionis-framework.com` on the MCP server. For a local Inspector, use the origin printed by Vite, including its port. The browser may require permission to access loopback or private networks and may block mixed content.
 
-An indicative server-side response policy is:
+### Orionis environment variables
+
+Open **Orionis server setup** to generate settings for the current origin. In your application's `.env`, check for `CORS_ALLOW_ORIGINS="list:[]"`. The installer can set this value, which overrides the Slim MCP fallback and rejects browser origins.
+
+The example below allows the hosted Inspector with a Bearer token. Merge it with the origins, methods and headers your application needs, then restart Orionis.
+
+```dotenv
+CORS_ALLOW_ORIGINS="list:['https://inspector.orionis-framework.com']"
+CORS_ALLOW_METHODS="list:['POST']"
+CORS_ALLOW_HEADERS="list:['Content-Type','MCP-Protocol-Version','MCP-Method','MCP-Name','Authorization']"
+CORS_EXPOSE_HEADERS="list:['WWW-Authenticate']"
+```
+
+For API keys and `x-mcp-header` parameters, add the header names your server uses, such as `X-API-Key` or `Mcp-Param-account`. Keep credential values out of these lists. The setup panel uses a wildcard for request headers. The example above lists them explicitly. See [Connect an Orionis application](docs/ORIONIS_INTEGRATION.md) for local preview settings.
+
+<details>
+<summary><strong>Origin checks, preflight and response headers</strong></summary>
+
+In a standard Orionis application, `config/mcp.py` checks the request origin and `config/http.py` configures HTTP CORS. Both read `CORS_ALLOW_ORIGINS`. The underlying `McpConfig` defaults to an empty list. Use explicit origins without a path, a trailing slash or a wildcard. Changing only the MCP fallback leaves the HTTP configuration unchanged.
+
+The standard pipeline handles OPTIONS automatically. The preflight must allow the origin and requested non-safelisted headers. The POST response must also allow the origin. The Inspector omits cookies, rejects redirects and uses no CORS proxy. It cannot override forbidden browser headers or read unexposed response headers.
+
+An example response policy for a server that accepts `X-API-Key` is shown below.
 
 ```http
 Access-Control-Allow-Origin: https://inspector.orionis-framework.com
 Vary: Origin
 Access-Control-Allow-Methods: POST
 Access-Control-Allow-Headers: Content-Type, Accept, Authorization, MCP-Protocol-Version, MCP-Method, MCP-Name, X-API-Key
-Access-Control-Expose-Headers: WWW-Authenticate
+Access-Control-Expose-Headers: WWW-Authenticate, Retry-After, Server-Timing
 ```
 
-Add each custom authentication or `x-mcp-header` name your endpoint accepts. Allow the exact development origin separately when testing locally. If the server sends diagnostic response headers such as `Retry-After` or `Server-Timing`, list them in `Access-Control-Expose-Headers` to make them readable in the Inspector.
+The Inspector adds the Bearer prefix, so avoid repeating `Authorization` in additional headers. It does not issue or renew credentials. A successful discovery request does not grant permission to execute a tool.
 
-### Orionis environment variables
+[Browser preflights](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS) · [Orionis HTTP and clients](https://docs.orionis-framework.com/en/mcp/http-and-clients/)
 
-Run `uv run orionis mcp:list` to find your HTTP route. Start the app with `uv run orionis serve` and connect to its configured address, usually `http://127.0.0.1:8000/mcp` for Slim MCP.
-
-Check the application's `.env` first. The installer can write `CORS_ALLOW_ORIGINS="list:[]"` when `config/mcp.py` exists. This blocks browser origins even though the Slim MCP skeleton trusts the hosted Inspector when the variable is unset. The core `McpConfig` defaults to an empty allowlist. Use **Orionis server setup** to add the exact Inspector origin to the application's trusted origins and restart Orionis.
-
-For a protected route, open **Auth → Bearer token**. Supply the personal access token or JWT access token issued for that route, without the `Bearer` prefix. The Inspector sends one `Authorization` header per request. It never obtains or renews tokens. Successful discovery does not establish permission to invoke an individual tool.
-
-```dotenv
-CORS_ALLOW_ORIGINS="list:['https://inspector.orionis-framework.com']"
-CORS_ALLOW_METHODS="list:['POST']"
-CORS_ALLOW_HEADERS="list:['*']"
-CORS_EXPOSE_HEADERS="list:['WWW-Authenticate']"
-```
-
-Keep other origins and HTTP methods required by your application. The UI example also includes the current inspector origin when running locally. Retain only the origins you use. The wildcard above permits request **headers**, including custom authentication and MCP parameter headers; it does not permit arbitrary origins. For a narrower header policy, enumerate all header names used by your requests. MCP requires explicit HTTP(S) origins in `CORS_ALLOW_ORIGINS` and does not accept `*` there.
-
-`config/mcp.py` uses `allowed_origins` to validate the request's `Origin`. `config/http.py` configures the HTTP CORS middleware and the `Access-Control-Allow-*` response headers. Both read `CORS_ALLOW_ORIGINS` through `Env.get(...)` in the standard configuration. An existing environment value, even `list:[]`, takes precedence over the fallback in Python. Editing only the fallback in `config/mcp.py` therefore does not configure HTTP CORS. The standard Orionis pipeline handles preflight without a separate MCP OPTIONS route. The inspector sends no cookies and does not require `CORS_ALLOW_CREDENTIALS=True`; retain the credentials policy your other clients require.
-
-A successful OPTIONS preflight must allow the Inspector origin and the requested non-safelisted headers. POST is a CORS-safelisted method, so its omission from `Access-Control-Allow-Methods` alone does not block the browser. The actual MCP POST must reach its route and return `Access-Control-Allow-Origin` too.
+</details>
 
 ### Distinguishing connection failures
 
-The first request is a read-only `server/discover` POST. When Fetch exposes a response, the inspector can distinguish an HTTP error from an incompatible media type or an invalid MCP response. A non-RPC `404` identifies a missing HTTP route; an Orionis JSON-RPC `-32601`/404 identifies an unsupported method. Neither means the hostname does not exist. A `200` HTML page or ordinary JSON response is not proof of a valid MCP endpoint. A missing unexposed response header alone cannot establish incompatibility.
+| Observation | Next step |
+| :--- | :--- |
+| Fetch exposes no response | Compare browser network details with server logs. Check DNS, TLS, network policy, redirects, mixed content and CORS. |
+| HTTP `404` | Check the full route and prefix. An Orionis JSON-RPC `-32601` means the method is unsupported. |
+| HTTP `200` with HTML | Check that the URL points to the MCP route and returns a valid JSON-RPC response. |
+| HTTP `401` or `403` | Check the origin, credential type and route permissions. Inspect `WWW-Authenticate` when exposed. |
 
-When Fetch exposes no response, the cause remains unknown: DNS, TLS, firewall or proxy restrictions, mixed content, redirects and CORS can produce the same browser failure. The inspector does not label this as confirmed CORS or automatically declare the URL nonexistent. Compare browser developer tools and server logs with the credential-free cURL preflight. Terminal evidence is analyzed locally in the connection diagnostics; it is not sent to a service or used to award an MCP quality score.
+**Connection diagnostics** provides a credential-free preflight command. Its output is analyzed locally. cURL does not enforce browser CORS. A certificate-trust error such as `SEC_E_UNTRUSTED_ROOT` calls for checking the certificate chain. Ask the network administrator about explicit web-filter block pages. Keep TLS verification enabled.
 
-`curl: (60)` with `SEC_E_UNTRUSTED_ROOT` identifies a certificate-trust failure, not proof of CORS or of a firewall. A FortiGuard block page explicitly reporting **Web Filter Violation**, **access blocked** or **acceso bloqueado** provides separate evidence of a network restriction. Have the network administrator review that restriction or the certificate trust chain. Disabling TLS verification is not a connection fix.
+[More error codes and remedies](docs/ORIONIS_INTEGRATION.md#interpret-failures)
 
-cURL does not enforce browser CORS. Hidden browser response headers are unknown, not absent. Latency includes browser, network, parsing and server work; it is not a server-only benchmark.
+## Protocol support
 
-## Scoring and coverage
+Inspector [1.3.0](package.json) targets [Orionis Framework 1.24.0](src/version.ts) and stateless [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28). Each operation sends one POST with its own metadata. The client accepts JSON and Fetch-readable server-sent events.
 
-The weighted categories are Protocol Compliance (30%), Tools & Schemas (25%), Security (20%), Performance (15%) and AI Readiness (10%). The score is derived from evaluated evidence, with evaluated coverage reported separately. `Not Tested`, `Blocked` and `Not Applicable` do not become passes. A high score with incomplete evidence does not mean production readiness.
+[Protocol notes](docs/PROTOCOL.md) · [HTTP transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) · [Advanced workflows](https://docs.orionis-framework.com/en/mcp/advanced-workflows/)
 
-A numeric score requires successful discovery for the inspected run. If Fetch receives no response, the score is absent (`Not Verified`) with 0% server-evidence coverage. Client metadata/header checks remain visible as diagnostics but never award server-quality points. A configured HTTPS URL alone does not prove a successful TLS connection. HTTP authentication rejections may provide limited transport evidence, but do not unlock an MCP quality score. Manual disconnect retains previously verified evidence; a failed new connection or rerun cannot reuse the earlier score.
+<details>
+<summary><strong>Operations, validation and compatibility limits</strong></summary>
 
-Quality labels are Excellent (90–100), Needs Improvement (75–89) and Critical (0–74). Production readiness is independently reported as Ready, Ready with Warnings, Not Ready or Not Verified. Critical findings block readiness; insufficient evidence yields Not Verified. Browser testing cannot establish complete authentication/authorization correctness, infrastructure security, server-side cancellation, rollback guarantees or session independence across every deployment path. Such limits must remain visible in test results and reports.
+Discovery controls which operations are available. The [method mapping](docs/PROTOCOL.md#method-mapping) covers tools, resources, templates, prompts, completion and subscriptions. Missing optional capabilities alone do not signal a protocol failure.
+
+The [HTTP client](src/core/mcp/client.ts) validates JSON-RPC response IDs and handles timeouts, cancellation, bounded pagination and in-memory caching. Requests include `MCP-Protocol-Version`, `MCP-Method` and `params._meta`. Tool calls, resource reads and prompt retrieval also use `MCP-Name`. The client mirrors supported `x-mcp-header` fields within browser limits. It sends no `initialize`, `notifications/initialized` or `Mcp-Session-Id`.
+
+- **Schemas** · The [validator](src/core/validation/schema.ts) supports JSON Schema 2020-12 and draft-07. Remote references are never fetched. Unavailable references and browser inspection limits can yield `Not Tested`. Output validation uses the raw response before redaction.
+- **Interactions** · Results marked `input_required` remain incomplete, including request-state-only continuations. The Inspector never replays them automatically. Required prompt arguments can be empty strings when the server permits them.
+- **Subscriptions** · Notifications are checked against the filters the server acknowledged, which can be narrower than the requested filters.
+- **Extensions** · The client does not negotiate elicitation, tasks or MCP Apps. Server content is treated as untrusted data.
+
+</details>
 
 ## Hermes configuration
 
-The generator produces native YAML for `~/.hermes/config.yaml`, following the [Orionis client guide](https://docs.orionis-framework.com/en/mcp/http-and-clients/) and [Hermes MCP configuration reference](https://github.com/NousResearch/hermes-agent/blob/main/website/docs/reference/mcp-config-reference.md):
+The Inspector can generate YAML for `~/.hermes/config.yaml`. Replace the example URL with an endpoint reachable from Hermes and configure authentication locally. Generated files omit credentials.
 
 ```yaml
 mcp_servers:
@@ -198,42 +216,93 @@ mcp_servers:
     supports_parallel_tool_calls: false
 ```
 
-The endpoint must be reachable from Hermes. Use a Hermes version supporting MCP `2026-07-28`, configure credentials locally, and run `/reload-mcp` after changing its configuration. The inspector does not include credentials in generated files. Parallel tool execution remains disabled in this conservative starting configuration; enabling it requires understanding each tool's effects.
+Use a Hermes release that supports MCP `2026-07-28` and run `/reload-mcp` after editing the configuration. Keep parallel tool calls disabled until you understand their effects.
 
-## Deploy to GitHub Pages
+[Hermes configuration reference](https://github.com/NousResearch/hermes-agent/blob/main/apps/docs/content/en/reference/mcp-config-reference.md) · [Orionis client guide](https://docs.orionis-framework.com/en/mcp/http-and-clients/)
 
-1. Use this independent repository, `https://github.com/orionis-framework/mcp-inspector.git`. Push reviewed source changes and the lockfile to `master`. Keep it separate from the Astro documentation repository.
-2. In repository **Settings → Pages → Build and deployment**, select **GitHub Actions** as the source.
-3. In **Settings → Pages → Custom domain**, save `inspector.orionis-framework.com`. Verify domain ownership at the account/organization level when applicable. The workflow verifies GitHub's configured Pages URL before deployment; a mismatch intentionally fails with an actionable message.
-4. In your DNS provider, create a **CNAME** for `inspector` targeting **`orionis-framework.github.io`**. Do not include the repository name or a URL scheme in that DNS target.
-5. Wait for GitHub's DNS check and certificate issuance, then enable **Enforce HTTPS** in Pages settings. The production URL must use HTTPS.
-6. Push to `master` or manually run **Validate and deploy GitHub Pages** on that branch. The workflow installs locked dependencies, runs ESLint and MCP tests, checks TypeScript, builds and verifies the static artifact, then uploads **only `dist/`** to GitHub Pages.
-7. Inspect the Actions deployment and `github-pages` environment result. Open the HTTPS custom domain, verify its certificate and assets, reload the root page, and test an MCP endpoint that explicitly permits the inspector origin. Check the Network panel for unexpected third-party requests and missing assets.
+## Local development
 
-`public/CNAME` is copied to `dist/CNAME` as a domain declaration/reference. **It does not substitute for the custom-domain setting in GitHub Pages for Actions deployments.** Vite uses `base: '/'` for the domain root. There are no deep routes requiring rewrites. This configuration intentionally targets the custom domain rather than a repository subpath.
+Use Node.js 24 and [pnpm](https://pnpm.io/installation) 11.25.0 to match the [Pages workflow](.github/workflows/deploy.yml).
 
-GitHub setup references: [custom Pages workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages), [custom-domain management](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site), [HTTPS](https://docs.github.com/en/pages/getting-started-with-github-pages/securing-your-github-pages-site-with-https).
-
-Keep local verification fixtures, traces, screenshots and generated reports outside the repository.
-
-## Architecture and maintenance
-
-```text
-src/core/mcp          Browser transport and MCP contracts
-src/core/validation   Schema checks, diagnostics and score calculation
-src/core/testing      Safe test orchestration and progress
-src/core/reporting    Sanitized local exports and Hermes configuration
-src/components       React workspace panels
-src/stores           Session state
-src/i18n             Local English/Spanish presentation
-src/editor           Localized, same-origin Monaco document
-src/seo              Shared public product copy and metadata
-scripts/seo.ts       Build-time static language pages and discovery files
-src/utils            Shared browser-safe helpers and redaction
-scripts/verify-build.mjs  Build-time static artifact verification
-.github/workflows    CI and GitHub Pages deployment
+```bash
+git clone https://github.com/orionis-framework/mcp-inspector.git
+cd mcp-inspector
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-MCP network calls belong to the HTTP client and go directly to the configured endpoint. Bundled Monaco workers and application assets load from the same static origin. Exports use local Blob/download APIs; PDF creation dynamically loads a bundled browser module. No runtime API key belongs in a `VITE_*` variable: those values are public build output. See [Security](docs/SECURITY.md) for the trust model and the review surface when adding network features.
+Open the URL printed by Vite. Test both `/` and `/es/`, then run the offline regression suite and preview the production build.
 
-MIT licensed. Verify observable protocol behavior against an authorized endpoint, preserve the static deployment and distinguish confirmed failures from browser visibility limits.
+```bash
+pnpm lint
+pnpm test
+pnpm build
+pnpm preview
+```
+
+Use `pnpm typecheck` for a standalone TypeScript check and `pnpm audit` to review dependencies. The build runs TypeScript, Vite and [static artifact verification](scripts/verify-build.mjs). Commit `pnpm-lock.yaml` when dependencies change.
+
+<details>
+<summary><strong>Project layout, translations and public assets</strong></summary>
+
+### Architecture and maintenance
+
+| Area | Source |
+| :--- | :--- |
+| HTTP transport, origin setup and diagnostics | [MCP client](src/core/mcp/) · [Connection](src/core/connection/) |
+| Safe tests, scoring and local exports | [Test runner](src/core/testing/) · [Validation](src/core/validation/) · [Reporting](src/core/reporting/) |
+| React workspace, session state and redaction | [Components](src/components/) · [Stores](src/stores/) · [Utilities](src/utils/) |
+| Language switching and JSON editing | [Translations](src/i18n/) · [Monaco](src/editor/) |
+
+Keep MCP calls in the browser HTTP client. Reports use local downloads. The editor, charts and PDF library load on demand. Never put private API keys in [public `VITE_*` values](https://vite.dev/guide/env-and-mode).
+
+### Visual identity
+
+The [theme](src/styles/index.css) uses Orionis blue, navy and gold. [Font declarations](src/styles/fonts.css) load Titillium Web and JetBrains Mono from [local files](public/fonts/) alongside their licenses. Preserve the [official logo](public/favicon.svg). The code license does not grant trademark rights.
+
+### Search and sharing
+
+[Shared product copy](src/seo/) and the [build script](scripts/seo.ts) generate English and Spanish HTML, canonical URLs, language alternatives, structured data and social previews. The [social image](public/images/orionis-mcp-inspector.png) is 1672 × 941 pixels. Endpoint details, credentials and server data stay out of the page metadata.
+
+The [sitemap](https://inspector.orionis-framework.com/sitemap.xml) lists the two public pages. The internal editor is marked `noindex` and remains crawlable under [robots.txt](https://inspector.orionis-framework.com/robots.txt).
+
+</details>
+
+<details>
+<summary><strong>GitHub Pages and custom domain setup</strong></summary>
+
+### Deploy to GitHub Pages
+
+1. In **Settings → Pages**, choose **GitHub Actions** and configure `inspector.orionis-framework.com` as the custom domain.
+2. Point the `inspector` DNS CNAME to `orionis-framework.github.io`. Verify domain ownership where applicable and enable **Enforce HTTPS** once the certificate is available.
+3. Push to `master` or run **Validate and deploy GitHub Pages** manually on that branch. Pull requests run validation only. Deployment checks the configured Pages URL and publishes only `dist/`.
+4. Reload both language URLs and verify the certificate, assets and connection to an authorized endpoint.
+
+Vite targets the domain root with `base: '/'`. Both entry pages work without rewrites. The build copies [public/CNAME](public/CNAME) to `dist/CNAME`. Configure the custom domain in GitHub Pages separately.
+
+[Pages workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) · [Custom domains](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site) · [HTTPS](https://docs.github.com/en/pages/getting-started-with-github-pages/securing-your-github-pages-site-with-https)
+
+</details>
+
+## Repositories
+
+- **Core and starters** · [Framework](https://github.com/orionis-framework/framework) · [Installer](https://github.com/orionis-framework/installer) · [Application templates](https://github.com/orionis-framework/skeleton)
+- **Client tools** · [Vite plugin](https://github.com/orionis-framework/plugin-vite) · [Realtime client](https://github.com/orionis-framework/realtime-client) · [MCP Inspector](https://github.com/orionis-framework/mcp-inspector)
+- **Documentation and web** · [Guides](https://github.com/orionis-framework/docs) · [Website](https://github.com/orionis-framework/web)
+
+## Contributing
+
+<a href="https://orionis-framework.com/en/cosmo/"><img align="right" width="78" src="https://raw.githubusercontent.com/orionis-framework/.github/main/profile/assets/cosmo-wave.webp" alt="Meet Cosmo, the Orionis mascot" /></a>
+
+Open a pull request against `master`. Keep both languages in sync and add [regression tests](tests/) for changes to protocol handling. Keep private traces, screenshots and generated reports out of the repository.
+
+Share an idea in [Discussions](https://github.com/orgs/orionis-framework/discussions) or [report an Inspector issue](https://github.com/orionis-framework/mcp-inspector/issues) with your browser, Inspector version and sanitized steps to reproduce it.
+
+[Contribution guide](https://docs.orionis-framework.com/en/contribute/guide/) · [Guía de contribución](https://docs.orionis-framework.com/es/contribute/guide/) · [Sponsor Orionis](https://github.com/sponsors/rmunate)
+
+---
+
+<p align="center">
+  Maintained by the <a href="https://github.com/orionis-framework">Orionis team</a> and <a href="https://github.com/orionis-framework/mcp-inspector/graphs/contributors">MCP Inspector contributors</a><br />
+  Released under the <a href="LICENSE">MIT license</a>.
+</p>
